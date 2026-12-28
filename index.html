@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Журнал сделок POINT</title>
+  <style>
+    :root {
+      --bg: #efeae1;
+      --paper: #fbf8f2;
+      --ink: #1b2430;
+      --muted: #5d6773;
+      --line: #d9d0c3;
+      --accent: #0f5f4c;
+      --accent-soft: #dcebe5;
+      --buy: #0f5f4c;
+      --sell: #9b2c2c;
+      --warn: #8a5a12;
+      --shadow: none;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    .app { max-width: 1280px; margin: 0 auto; padding: 24px 20px 48px; }
+    header.top {
+      display: flex; justify-content: space-between; gap: 16px; align-items: flex-end;
+      margin-bottom: 20px;
+    }
+    .brand h1 { margin: 0; font-size: 28px; letter-spacing: -0.03em; }
+    .brand p { margin: 6px 0 0; color: var(--muted); }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--line); background: var(--paper); border-radius: 999px;
+      padding: 8px 14px; cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn.danger { color: var(--sell); }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .kpi, .card {
+      background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+    }
+    .kpi { padding: 14px 16px; }
+    .kpi span { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .kpi strong { display: block; margin-top: 6px; font-size: 24px; letter-spacing: -0.03em; }
+    .layout { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
+    .card { padding: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 18px; }
+    .chart-wrap { height: 280px; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+    label, .field-label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+    label.full, .full { grid-column: 1 / -1; }
+    .full { display: flex; flex-direction: column; gap: 4px; }
+    input, select, textarea {
+      border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 10px;
+    }
+    textarea { min-height: 64px; resize: vertical; }
+    .side-toggle { display: flex; gap: 8px; }
+    .side-toggle button {
+      flex: 1; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 8px; cursor: pointer;
+    }
+    .side-toggle button.active.buy { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+    .side-toggle button.active.sell { background: #f8e4e4; border-color: var(--sell); color: var(--sell); font-weight: 700; }
+    .preview {
+      margin-top: 12px; padding: 12px; border-radius: 12px; background: #f3efe6; display: grid;
+      grid-template-columns: 1fr 1fr; gap: 8px 12px;
+    }
+    .preview div span { display: block; font-size: 12px; color: var(--muted); }
+    .preview div strong { font-size: 16px; }
+    .hint { margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .error { color: var(--sell); font-size: 13px; min-height: 18px; margin-top: 8px; }
+    .table-card { margin-top: 16px; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pos { color: var(--buy); font-weight: 700; }
+    .neg { color: var(--sell); font-weight: 700; }
+    .muted { color: var(--muted); }
+    .row-actions { display: flex; gap: 6px; }
+    .row-actions button { padding: 4px 8px; font-size: 12px; }
+    dialog {
+      border: 1px solid var(--line); border-radius: 16px; padding: 0; width: min(760px, calc(100% - 24px));
+      background: var(--paper);
+    }
+    dialog::backdrop { background: rgba(27, 36, 48, 0.35); }
+    .dialog-body { padding: 18px; }
+    .rates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .spec-table { max-height: 420px; overflow: auto; }
+    .note { font-size: 12px; color: var(--muted); }
+    @media (max-width: 980px) {
+      .kpis, .layout, .form-grid, .rates { grid-template-columns: 1fr 1fr; }
+      header.top { flex-direction: column; align-items: flex-start; }
+    }
+    @media (max-width: 640px) {
+      .kpis, .layout, .form-grid, .preview, .rates { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <h1>Журнал сделок</h1>
+        <p>Счёт POINT · результат считается по спецификации контрактов от 24.12.2026</p>
+        <p class="note" id="syncStatus">Локальное хранение</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="btnSettings">Настройки и курсы</button>
+        <button class="btn" id="btnSpecs">Спецификация</button>
+        <button class="btn" id="btnCloud">Облако</button>
+        <button class="btn" id="btnExport">Экспорт</button>
+        <button class="btn" id="btnImport">Импорт</button>
+        <input id="importFile" type="file" accept="application/json" hidden />
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="kpi"><span>Начальный депозит</span><strong id="kpiDeposit">—</strong></div>
+      <div class="kpi"><span>Текущий баланс</span><strong id="kpiBalance">—</strong></div>
+      <div class="kpi"><span>Результат всех сделок</span><strong id="kpiPnl">—</strong></div>
+      <div class="kpi"><span>Сделок / прибыльных</span><strong id="kpiCount">—</strong></div>
+    </section>
+
+    <section class="layout">
+      <div class="card">
+        <h2>Кривая депозита</h2>
+        <div class="chart-wrap"><canvas id="equityChart"></canvas></div>
+        <p class="note">График строится от начального депозита и баланса после каждой закрытой сделки.</p>
+      </div>
+      <div class="card">
+        <h2 id="formTitle">Новая сделка</h2>
+        <form id="tradeForm">
+          <div class="form-grid">
+            <label class="full">Инструмент
+              <input id="instrument" list="instrumentList" placeholder="EUR/USD" autocomplete="off" required />
+              <datalist id="instrumentList"></datalist>
+            </label>
+            <div class="full">
+              <div class="field-label">Направление</div>
+              <div class="side-toggle">
+                <button type="button" id="sideBuy" class="active buy">BUY</button>
+                <button type="button" id="sideSell" class="sell">SELL</button>
+              </div>
+            </div>
+            <label>Объём, лот
+              <input id="lots" type="number" min="0.01" step="0.01" value="0.01" required />
+            </label>
+            <label>Курс котировки к рублю
+              <input id="fxRate" type="number" min="0" step="0.0001" />
+            </label>
+            <label>Цена открытия
+              <input id="openPrice" type="number" step="any" required />
+            </label>
+            <label>Время открытия
+              <input id="openTime" type="datetime-local" required />
+            </label>
+            <label>Цена закрытия
+              <input id="closePrice" type="number" step="any" required />
+            </label>
+            <label>Время закрытия
+              <input id="closeTime" type="datetime-local" required />
+            </label>
+            <label class="full">Почему открыли сделку
+              <textarea id="openReason" placeholder="Кратко: сигнал, уровень, правило входа"></textarea>
+            </label>
+            <label class="full">Почему закрыли сделку
+              <textarea id="closeReason" placeholder="Кратко: TP, SL, правило выхода"></textarea>
+            </label>
+          </div>
+          <div class="preview" id="preview">
+            <div><span>Пункты</span><strong>—</strong></div>
+            <div><span>Результат по цене</span><strong>—</strong></div>
+            <div><span>Своп</span><strong>—</strong></div>
+            <div><span>Чистый результат</span><strong>—</strong></div>
+          </div>
+          <p class="hint">Объём и направление нужны, чтобы посчитать деньги. Цена открытия и закрытия уже содержат ваш фактический спред. Своп берётся из спецификации и календаря переноса.</p>
+          <div class="error" id="formError"></div>
+          <div class="header-actions">
+            <button class="btn primary" type="submit" id="saveBtn">Сохранить сделку</button>
+            <button class="btn" type="button" id="cancelEdit" hidden>Отменить правку</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="card table-card">
+      <h2>Сделки</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>№</th>
+            <th>Инструмент</th>
+            <th>Сторона</th>
+            <th class="num">Лот</th>
+            <th>Открытие</th>
+            <th>Закрытие</th>
+            <th class="num">Пункты</th>
+            <th class="num">Своп, ₽</th>
+            <th class="num">Результат, ₽</th>
+            <th class="num">Баланс, ₽</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tradesBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <dialog id="cloudDialog">
+    <div class="dialog-body">
+      <h2>Облачное хранение</h2>
+      <p class="hint">После входа журнал сохраняется на сервере и открывается в другом браузере или на другом компьютере. Без входа всё работает локально, как раньше.</p>
+      <div class="form-grid">
+        <label class="full">Адрес сервера
+          <input id="cloudApi" placeholder="https://point-journal.onrender.com" />
+        </label>
+        <label class="full">Email
+          <input id="cloudEmail" type="email" autocomplete="username" placeholder="you@mail.com" />
+        </label>
+        <label class="full">Пароль
+          <input id="cloudPassword" type="password" autocomplete="current-password" />
+        </label>
+      </div>
+      <p class="note" id="cloudMessage"></p>
+      <div class="header-actions" style="margin-top: 14px;">
+        <button class="btn primary" type="button" id="cloudLogin">Войти и синхронизировать</button>
+        <button class="btn" type="button" id="cloudRegister">Зарегистрироваться</button>
+        <button class="btn" type="button" id="cloudLogout">Выйти из облака</button>
+        <button class="btn" type="button" id="closeCloud">Закрыть</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="settingsDialog">
+    <div class="dialog-body">
+      <h2>Настройки счёта</h2>
+      <div class="form-grid">
+        <label>Название счёта
+          <input id="accountName" />
+        </label>
+        <label>Начальный депозит, ₽
+          <input id="depositInput" type="number" min="0" step="0.01" />
+        </label>
+      </div>
+      <p class="hint">Курсы ЦБ нужны, чтобы перевести результат из валюты котировки в рубли. Для уже сохранённой сделки курс фиксируется в момент записи.</p>
+      <div class="header-actions" style="margin: 10px 0;">
+        <button class="btn" type="button" id="btnCbr">Обновить курсы ЦБ</button>
+        <span class="note" id="cbrStatus"></span>
+      </div>
+      <div class="rates" id="ratesBox"></div>
+      <div class="header-actions" style="margin-top: 14px;">
+        <button class="btn primary" type="button" id="saveSettings">Сохранить</button>
+        <button class="btn" type="button" id="closeSettings">Закрыть</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="specsDialog">
+    <div class="dialog-body">
+      <h2>Спецификация POINT</h2>
+      <p class="note">Источник: specifications-POINT.pdf, 24 декабря 2026, 12:00 МСК. 1 пункт для пятизначных пар — четвёртый знак, для трёхзначных — второй, для остальных инструментов — минимальный шаг цены.</p>
+      <div class="spec-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Инструмент</th>
+              <th>Контракт</th>
+              <th class="num">Своп long</th>
+              <th class="num">Своп short</th>
+              <th>Валюта P/L</th>
+            </tr>
+          </thead>
+          <tbody id="specsBody"></tbody>
+        </table>
+      </div>
+      <div class="header-actions" style="margin-top: 14px;">
+        <button class="btn" type="button" id="closeSpecs">Закрыть</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = "point-journal-v1";
+    const CLOUD_KEY = "point-journal-cloud";
+    const DEFAULT_CLOUD_API = "https://point-journal.onrender.com";
+    const SPECS = [
+      fx("EUR/USD","USD",5,0.0001,100000,-0.70,0.00,"wed"),
+      fx("GBP/USD","USD",5,0.0001,100000,-0.55,-0.25,"wed"),
+      fx("USD/JPY","JPY",3,0.01,100000,-0.25,-1.50,"wed"),
+      fx("USD/CHF","CHF",5,0.0001,100000,-0.10,-0.50,"wed"),
+      fx("USD/CAD","CAD",5,0.0001,100000,-0.30,-0.70,"thu"),
+      fx("AUD/USD","USD",5,0.0001,100000,-0.25,-0.24,"wed"),
+      fx("NZD/USD","USD",5,0.0001,100000,-0.25,-0.28,"wed"),
+      fx("AUD/CAD","CAD",5,0.0001,100000,-0.35,-0.30,"wed"),
+      fx("AUD/NZD","NZD",5,0.0001,100000,-0.50,-0.27,"wed"),
+      fx("AUD/JPY","JPY",3,0.01,100000,-0.23,-1.50,"wed"),
+      fx("GBP/NZD","NZD",5,0.0001,100000,-0.75,-0.46,"wed"),
+      fx("AUD/CHF","CHF",5,0.0001,100000,0.05,-0.73,"wed"),
+      fx("EUR/AUD","AUD",5,0.0001,100000,-1.00,0.10,"wed"),
+      fx("CHF/JPY","JPY",3,0.01,100000,-0.30,-1.20,"wed"),
+      fx("EUR/GBP","GBP",5,0.0001,100000,-0.47,-0.07,"wed"),
+      fx("EUR/CHF","CHF",5,0.0001,100000,-0.20,-0.54,"wed"),
+      fx("EUR/JPY","JPY",3,0.01,100000,-0.49,-1.20,"wed"),
+      fx("EUR/NZD","NZD",5,0.0001,100000,-1.05,0.10,"wed"),
+      fx("EUR/CAD","CAD",5,0.0001,100000,-0.83,0.10,"wed"),
+      fx("EUR/NOK","NOK",5,0.0001,100000,-10.00,0.00,"wed"),
+      fx("GBP/AUD","AUD",5,0.0001,100000,-0.79,-0.40,"wed"),
+      fx("GBP/CAD","CAD",5,0.0001,100000,-0.58,-0.40,"wed"),
+      fx("GBP/CHF","CHF",5,0.0001,100000,0.01,-0.75,"wed"),
+      fx("GBP/JPY","JPY",3,0.01,100000,-0.25,-2.00,"wed"),
+      fx("USD/NOK","NOK",5,0.0001,100000,-3.50,-3.50,"wed"),
+      fx("USD/ZAR","ZAR",5,0.0001,100000,-28.50,8.00,"wed"),
+      fx("USD/RUB","RUB",4,0.0001,100000,-500.00,10.00,"thu"),
+      fx("EUR/RUB","RUB",4,0.0001,100000,-650.00,15.00,"thu"),
+      fx("USD/MXN","MXN",5,0.0001,100000,-50.00,12.10,"wed"),
+      fx("USD/DKK","DKK",5,0.0001,100000,-0.50,-3.00,"wed"),
+      fx("EUR/DKK","DKK",5,0.0001,100000,-1.00,-1.00,"wed"),
+      fx("USD/SEK","SEK",5,0.0001,100000,0.00,-7.00,"wed"),
+      fx("EUR/SEK","SEK",5,0.0001,100000,-3.00,-5.00,"wed"),
+      fx("CNY/RUB","RUB",4,0.0001,100000,-110.00,0.00,"thu"),
+      fx("TRY/RUB","RUB",4,0.0001,100000,-45.00,-10.00,"thu"),
+      fx("USD/CNY","CNY",5,0.0001,100000,-4.00,-5.00,"wed"),
+      fx("EUR/CNY","CNY",5,0.0001,100000,-5.00,-3.00,"wed"),
+      fx("USD/TRY","TRY",5,0.0001,100000,-385.00,35.00,"wed"),
+      fx("EUR/TRY","TRY",5,0.0001,100000,-375.00,25.00,"wed"),
+      fx("USD/SGD","SGD",5,0.0001,100000,-0.10,-0.33,"wed"),
+      fx("USD/ILS","ILS",5,0.0001,100000,-3.00,-4.50,"wed"),
+      metal("XAU/USD",2,0.01,100,-55,0),
+      metal("XAG/USD",3,0.001,5000,-55,-15),
+      metal("XPD/USD",2,0.01,100,-30,-10),
+      metal("XPT/USD",2,0.01,100,-30,-10),
+      cfd("LCO","USD",2,0.01,100,-4,-3,"points","wed"),
+      cfd("SPX","USD",2,0.1,1,-0.041,-0.041,"percent","wed"),
+      cfd("NDX","USD",2,0.1,1,-0.041,-0.041,"percent","wed"),
+      cfd("BTCUSD","USD",2,0.01,1,-0.042,-0.042,"percent","wed"),
+      cfd("ETHUSD","USD",2,0.01,1,-0.042,-0.042,"percent","wed"),
+      stock("SBER","RUB",100,-0.068,"thu"),
+      stock("LKOH","RUB",10,-0.068,"thu"),
+      stock("ROSN","RUB",100,-0.068,"thu"),
+      stock("NVTK","RUB",1,-0.068,"thu"),
+      stock("GAZP","RUB",100,-0.068,"thu"),
+      stock("GMKN","RUB",100,-0.068,"thu"),
+      stock("MOEX","RUB",100,-0.068,"thu"),
+      stock("NLMK","RUB",100,-0.068,"thu"),
+      stock("PHOR","RUB",1,-0.068,"thu"),
+      stock("MGNT","RUB",1,-0.068,"thu"),
+      stock("MTSS","RUB",100,-0.068,"thu"),
+      stock("AFLT","RUB",100,-0.068,"thu"),
+      stock("ALRS","RUB",100,-0.068,"thu"),
+      stock("MTLR","RUB",100,-0.068,"thu"),
+      stock("TATN","RUB",10,-0.068,"thu"),
+      stock("SNGS","RUB",100,-0.068,"thu"),
+      stock("CHMF","RUB",10,-0.068,"thu"),
+      stock("IRAO","RUB",1000,-0.068,"thu"),
+      stock("RUAL","RUB",100,-0.068,"thu"),
+      stock("RTKM","RUB",100,-0.068,"thu"),
+      stock("AFKS","RUB",100,-0.068,"thu"),
+      stock("VKCO","RUB",100,-0.068,"thu"),
+      stock("FLOT","RUB",100,-0.068,"thu"),
+      stock("VTBR","RUB",100,-0.068,"thu"),
+      stock("YDEX","RUB",1,-0.068,"thu"),
+      stock("T","RUB",1,-0.068,"thu"),
+      stock("AAPL","USD",1,-0.055,"wed"),
+      stock("AMZN","USD",1,-0.055,"wed"),
+      stock("TSLA","USD",1,-0.055,"wed"),
+      stock("GOOGL","USD",1,-0.055,"wed"),
+      stock("MSFT","USD",1,-0.055,"wed"),
+      stock("NVDA","USD",1,-0.055,"wed"),
+      stock("BAC","USD",1,-0.055,"wed"),
+      stock("CSCO","USD",1,-0.055,"wed"),
+      stock("PEP","USD",1,-0.055,"wed"),
+      stock("KO","USD",1,-0.055,"wed"),
+      stock("MCD","USD",1,-0.055,"wed"),
+      stock("HD","USD",1,-0.055,"wed"),
+      stock("AVGO","USD",1,-0.055,"wed"),
+      stock("ADBE","USD",1,-0.055,"wed"),
+      stock("HPE","USD",1,-0.055,"wed"),
+      stock("CVX","USD",1,-0.055,"wed"),
+      stock("DELL","USD",1,-0.055,"wed"),
+      stock("INTC","USD",1,-0.055,"wed"),
+      stock("JPM","USD",1,-0.055,"wed"),
+      stock("UNH","USD",1,-0.055,"wed"),
+      stock("PG","USD",1,-0.055,"wed"),
+      stock("V","USD",1,-0.055,"wed"),
+      stock("MA","USD",1,-0.055,"wed"),
+      stock("PFE","USD",1,-0.055,"wed"),
+      stock("XOM","USD",1,-0.055,"wed"),
+      stock("DIS","USD",1,-0.055,"wed"),
+      stock("PYPL","USD",1,-0.055,"wed"),
+      stock("WMT","USD",1,-0.055,"wed"),
+      stock("NFLX","USD",1,-0.055,"wed"),
+      stock("WFC","USD",1,-0.055,"wed"),
+      stock("MRK","USD",1,-0.055,"wed"),
+      stock("COIN","USD",1,-0.055,"wed"),
+      stock("MSTR","USD",1,-0.055,"wed"),
+      stock("IBIT","USD",10,-0.055,"wed"),
+      stock("ORCL","USD",1,-0.055,"wed"),
+      stock("AMD","USD",1,-0.055,"wed"),
+      stock("CRM","USD",1,-0.055,"wed"),
+      stock("WDC","USD",1,-0.055,"wed"),
+      stock("GS","USD",1,-0.055,"wed")
+    ];
+
+    const DEFAULT_RATES = {
+      RUB: 1, USD: 82.3316, EUR: 88.0125, GBP: 105.3268, JPY: 0.509478, CHF: 95.0272,
+      CAD: 57.3859, AUD: 53.4085, NZD: 44.3644, NOK: 8.29604, ZAR: 4.61516, MXN: 4.1,
+      DKK: 11.7731, SEK: 7.81951, CNY: 12.2625, TRY: 1.60114, SGD: 63.2541, ILS: 22.4
+    };
+
+    const specMap = Object.fromEntries(SPECS.map(s => [s.symbol, s]));
+    let state = loadState();
+    let side = "BUY";
+    let editingId = null;
+
+    function fx(symbol, quote, digits, point, contract, swapLong, swapShort, triple) {
+      return { symbol, quote, digits, point, contract, swapLong, swapShort, swapMode: "points", triple, kind: "fx" };
+    }
+    function metal(symbol, digits, point, contract, swapLong, swapShort) {
+      return { symbol, quote: "USD", digits, point, contract, swapLong, swapShort, swapMode: "points", triple: "wed", kind: "metal" };
+    }
+    function cfd(symbol, quote, digits, point, contract, swapLong, swapShort, swapMode, triple) {
+      return { symbol, quote, digits, point, contract, swapLong, swapShort, swapMode, triple, kind: "cfd" };
+    }
+    function stock(symbol, quote, contract, swapPct, triple) {
+      return { symbol, quote, digits: 2, point: 0.01, contract, swapLong: swapPct, swapShort: swapPct, swapMode: "percent", triple, kind: "stock" };
+    }
+
+    function defaultState() {
+      return {
+        accountName: "Демо счёт",
+        deposit: 50000,
+        rates: { ...DEFAULT_RATES },
+        trades: [{
+          id: "seed-1",
+          symbol: "EUR/USD",
+          side: "BUY",
+          lots: 0.05,
+          openPrice: 1.17204,
+          closePrice: 1.1726,
+          openTime: "2025-09-29T10:00",
+          closeTime: "2025-09-29T18:00",
+          openReason: "Сигнал на М1 два противоположно направленных импульса приблизительно равные по силе.",
+          closeReason: "TP",
+          fxRate: 82.67
+        }]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        parsed.rates = { ...DEFAULT_RATES, ...(parsed.rates || {}) };
+        parsed.trades = Array.isArray(parsed.trades) ? parsed.trades : [];
+        return parsed;
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      state.updatedAt = new Date().toISOString();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      queueCloudSave();
+    }
+
+    function cloudConfig() {
+      try {
+        return JSON.parse(localStorage.getItem(CLOUD_KEY) || "null") || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function setSyncStatus(text) {
+      const el = document.getElementById("syncStatus");
+      if (el) el.textContent = text;
+    }
+
+    let cloudSaveTimer = null;
+    function queueCloudSave() {
+      const cfg = cloudConfig();
+      if (!cfg.token || !cfg.api) return;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(() => { pushCloudState(); }, 400);
+    }
+
+    async function cloudFetch(path, options = {}) {
+      const cfg = cloudConfig();
+      const api = String(cfg.api || "").replace(/\/$/, "");
+      const response = await fetch(api + path, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...(cfg.token ? { Authorization: "Bearer " + cfg.token } : {}),
+          ...(options.headers || {}),
+        },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "cloud_error");
+      return data;
+    }
+
+    async function pushCloudState() {
+      const cfg = cloudConfig();
+      if (!cfg.token || !cfg.api) return;
+      try {
+        setSyncStatus("Сохраняю в облако...");
+        await cloudFetch("/api/journal", { method: "PUT", body: JSON.stringify(state) });
+        setSyncStatus("Облако: сохранено");
+      } catch {
+        setSyncStatus("Облако недоступно, журнал сохранён локально");
+      }
+    }
+
+    async function pullCloudState() {
+      const cfg = cloudConfig();
+      if (!cfg.token || !cfg.api) {
+        setSyncStatus("Локальное хранение");
+        return;
+      }
+      try {
+        setSyncStatus("Загружаю из облака...");
+        const remote = await cloudFetch("/api/journal");
+        const remoteTrades = Array.isArray(remote.trades) ? remote.trades : [];
+        const localTrades = Array.isArray(state.trades) ? state.trades : [];
+        if (!remoteTrades.length && localTrades.length) {
+          await pushCloudState();
+          return;
+        }
+        if (remoteTrades.length || remote.updatedAt) {
+          state = {
+            ...defaultState(),
+            ...remote,
+            rates: { ...DEFAULT_RATES, ...(remote.rates || {}) },
+            trades: remoteTrades,
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+        setSyncStatus("Облако: журнал загружен");
+        render();
+      } catch {
+        setSyncStatus("Облако недоступно, открыт локальный журнал");
+      }
+    }
+
+    function normalizeSymbol(value) {
+      return String(value || "").toUpperCase().replace(/\s+/g, "").replace("-", "/");
+    }
+
+    function findSpec(value) {
+      const raw = normalizeSymbol(value);
+      if (specMap[raw]) return specMap[raw];
+      const compact = raw.replace("/", "");
+      return SPECS.find(s => s.symbol.replace("/", "") === compact) || null;
+    }
+
+    function money(n) {
+      return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " ₽";
+    }
+    function num(n, d = 2) {
+      return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+    }
+
+    function parseLocal(dt) {
+      return new Date(dt);
+    }
+
+    function swapNights(openTime, closeTime, triple) {
+      const open = parseLocal(openTime);
+      const close = parseLocal(closeTime);
+      if (!(close > open)) return 0;
+      let nights = 0;
+      const cursor = new Date(open.getFullYear(), open.getMonth(), open.getDate() + 1, 0, 0, 0, 0);
+      while (cursor <= close) {
+        const nightStart = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+        const dow = nightStart.getDay();
+        if (dow !== 0 && dow !== 6) {
+          const tripleDay = triple === "thu" ? 4 : 3;
+          nights += dow === tripleDay ? 3 : 1;
+        }
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      return nights;
+    }
+
+    function rateFor(quote, override) {
+      if (quote === "RUB") return 1;
+      if (override && Number(override) > 0) return Number(override);
+      return Number(state.rates[quote] || 0);
+    }
+
+    function calcTrade(trade) {
+      const spec = findSpec(trade.symbol);
+      if (!spec) throw new Error("Инструмент не найден в спецификации POINT.");
+      const lots = Number(trade.lots);
+      const openPrice = Number(trade.openPrice);
+      const closePrice = Number(trade.closePrice);
+      if (!(lots > 0) || !(openPrice > 0) || !(closePrice > 0)) throw new Error("Проверьте цены и объём.");
+      if (!(parseLocal(trade.closeTime) > parseLocal(trade.openTime))) throw new Error("Время закрытия должно быть позже открытия.");
+      const sign = trade.side === "SELL" ? -1 : 1;
+      const points = sign * (closePrice - openPrice) / spec.point;
+      const pnlQuote = sign * (closePrice - openPrice) * spec.contract * lots;
+      const nights = swapNights(trade.openTime, trade.closeTime, spec.triple);
+      let swapQuote = 0;
+      if (nights > 0) {
+        if (spec.swapMode === "percent") {
+          const pct = trade.side === "SELL" ? spec.swapShort : spec.swapLong;
+          swapQuote = (pct / 100) * openPrice * spec.contract * lots * nights;
+        } else {
+          const pts = trade.side === "SELL" ? spec.swapShort : spec.swapLong;
+          swapQuote = pts * spec.point * spec.contract * lots * nights;
+        }
+      }
+      const fxRate = rateFor(spec.quote, trade.fxRate);
+      if (!(fxRate > 0)) throw new Error("Нет курса " + spec.quote + "/RUB. Укажите его в настройках или в поле сделки.");
+      const pricePnlRub = pnlQuote * fxRate;
+      const swapRub = swapQuote * fxRate;
+      const netRub = pricePnlRub + swapRub;
+      return { spec, points, pnlQuote, swapQuote, nights, fxRate, pricePnlRub, swapRub, netRub };
+    }
+
+    function closedTrades() {
+      return [...state.trades].sort((a, b) => a.closeTime.localeCompare(b.closeTime) || a.openTime.localeCompare(b.openTime));
+    }
+
+    function withBalances() {
+      let balance = Number(state.deposit) || 0;
+      return closedTrades().map((trade, index) => {
+        const calc = calcTrade(trade);
+        balance += calc.netRub;
+        return { trade, calc, balance, index: index + 1 };
+      });
+    }
+
+    function fillInstruments() {
+      document.getElementById("instrumentList").innerHTML = SPECS.map(s => `<option value="${s.symbol}">`).join("");
+      document.getElementById("specsBody").innerHTML = SPECS.map(s => `
+        <tr>
+          <td>${s.symbol}</td>
+          <td>${s.contract.toLocaleString("ru-RU")} ${s.kind === "stock" ? "акц." : ""}</td>
+          <td class="num">${s.swapMode === "percent" ? s.swapLong + "%" : s.swapLong}</td>
+          <td class="num">${s.swapMode === "percent" ? s.swapShort + "%" : s.swapShort}</td>
+          <td>${s.quote}</td>
+        </tr>`).join("");
+    }
+
+    function currentDraft() {
+      const spec = findSpec(document.getElementById("instrument").value);
+      return {
+        symbol: spec ? spec.symbol : document.getElementById("instrument").value,
+        side,
+        lots: document.getElementById("lots").value,
+        openPrice: document.getElementById("openPrice").value,
+        closePrice: document.getElementById("closePrice").value,
+        openTime: document.getElementById("openTime").value,
+        closeTime: document.getElementById("closeTime").value,
+        fxRate: document.getElementById("fxRate").value,
+        openReason: document.getElementById("openReason").value.trim(),
+        closeReason: document.getElementById("closeReason").value.trim()
+      };
+    }
+
+    function updatePreview() {
+      const box = document.getElementById("preview");
+      const draft = currentDraft();
+      try {
+        if (!draft.openPrice || !draft.closePrice || !draft.openTime || !draft.closeTime || !findSpec(draft.symbol)) {
+          box.innerHTML = `<div><span>Пункты</span><strong>—</strong></div><div><span>Результат по цене</span><strong>—</strong></div><div><span>Своп</span><strong>—</strong></div><div><span>Чистый результат</span><strong>—</strong></div>`;
+          return;
+        }
+        const calc = calcTrade(draft);
+        const cls = calc.netRub >= 0 ? "pos" : "neg";
+        box.innerHTML = `
+          <div><span>Пункты</span><strong>${num(calc.points, 1)}</strong></div>
+          <div><span>Результат по цене</span><strong>${money(calc.pricePnlRub)}</strong></div>
+          <div><span>Своп, ночей: ${calc.nights}</span><strong>${money(calc.swapRub)}</strong></div>
+          <div><span>Чистый результат</span><strong class="${cls}">${money(calc.netRub)}</strong></div>`;
+        document.getElementById("formError").textContent = "";
+      } catch (err) {
+        box.innerHTML = `<div><span>Пункты</span><strong>—</strong></div><div><span>Результат по цене</span><strong>—</strong></div><div><span>Своп</span><strong>—</strong></div><div><span>Чистый результат</span><strong>—</strong></div>`;
+      }
+    }
+
+    function syncFxField() {
+      const spec = findSpec(document.getElementById("instrument").value);
+      const fx = document.getElementById("fxRate");
+      if (!spec) return;
+      if (spec.quote === "RUB") {
+        fx.value = "1";
+        fx.disabled = true;
+      } else {
+        fx.disabled = false;
+        if (!fx.value) fx.value = state.rates[spec.quote] || "";
+      }
+    }
+
+    function render() {
+      document.querySelector(".brand p").textContent = `${state.accountName} · POINT · спецификация от 24.12.2026`;
+      let rows = [];
+      try { rows = withBalances(); } catch (e) { rows = []; }
+      const deposit = Number(state.deposit) || 0;
+      const balance = rows.length ? rows[rows.length - 1].balance : deposit;
+      const pnl = balance - deposit;
+      const wins = rows.filter(r => r.calc.netRub > 0).length;
+      document.getElementById("kpiDeposit").textContent = money(deposit);
+      document.getElementById("kpiBalance").textContent = money(balance);
+      const pnlEl = document.getElementById("kpiPnl");
+      pnlEl.textContent = money(pnl);
+      pnlEl.className = pnl > 0 ? "pos" : pnl < 0 ? "neg" : "";
+      document.getElementById("kpiCount").textContent = `${rows.length} / ${wins}`;
+
+      const body = document.getElementById("tradesBody");
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="11" class="muted">Пока нет сделок. Внесите первую закрытую позицию справа.</td></tr>`;
+      } else {
+        body.innerHTML = rows.map(({ trade, calc, balance, index }) => `
+          <tr>
+            <td>${index}</td>
+            <td>${trade.symbol}<div class="muted">${trade.openReason || "—"}</div></td>
+            <td>${trade.side}</td>
+            <td class="num">${trade.lots}</td>
+            <td>${fmt(trade.openTime)}<div class="muted">${trade.openPrice}</div></td>
+            <td>${fmt(trade.closeTime)}<div class="muted">${trade.closePrice} · ${trade.closeReason || "—"}</div></td>
+            <td class="num">${num(calc.points, 1)}</td>
+            <td class="num">${num(calc.swapRub, 2)}</td>
+            <td class="num ${calc.netRub >= 0 ? "pos" : "neg"}">${num(calc.netRub, 2)}</td>
+            <td class="num">${num(balance, 2)}</td>
+            <td>
+              <div class="row-actions">
+                <button class="btn" data-edit="${trade.id}">Изменить</button>
+                <button class="btn danger" data-del="${trade.id}">Удалить</button>
+              </div>
+            </td>
+          </tr>`).join("");
+      }
+      drawChart(deposit, rows);
+    }
+
+    function fmt(dt) {
+      if (!dt) return "—";
+      const d = new Date(dt);
+      return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function drawChart(deposit, rows) {
+      const canvas = document.getElementById("equityChart");
+      const ctx = canvas.getContext("2d");
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = rect.width, h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+      const points = [{ xLabel: "Старт", y: deposit }, ...rows.map(r => ({ xLabel: String(r.index), y: r.balance }))];
+      const ys = points.map(p => p.y);
+      let min = Math.min(...ys), max = Math.max(...ys);
+      if (min === max) { min -= 1; max += 1; }
+      const pad = (max - min) * 0.12;
+      min -= pad; max += pad;
+      const left = 58, right = 12, top = 16, bottom = 28;
+      const plotW = w - left - right, plotH = h - top - bottom;
+      ctx.strokeStyle = "#d9d0c3";
+      ctx.fillStyle = "#5d6773";
+      ctx.font = "12px sans-serif";
+      for (let i = 0; i <= 4; i++) {
+        const yVal = min + (max - min) * (i / 4);
+        const y = top + plotH - ((yVal - min) / (max - min)) * plotH;
+        ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(w - right, y); ctx.stroke();
+        ctx.fillText(Math.round(yVal).toLocaleString("ru-RU"), 6, y + 4);
+      }
+      ctx.strokeStyle = "#0f5f4c";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const x = left + (points.length === 1 ? 0 : (i / (points.length - 1)) * plotW);
+        const y = top + plotH - ((p.y - min) / (max - min)) * plotH;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.fillStyle = "#0f5f4c";
+      points.forEach((p, i) => {
+        const x = left + (points.length === 1 ? 0 : (i / (points.length - 1)) * plotW);
+        const y = top + plotH - ((p.y - min) / (max - min)) * plotH;
+        ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = "#5d6773";
+      ctx.fillText("Старт", left - 8, h - 8);
+      if (rows.length) ctx.fillText("Сделка " + rows.length, w - 78, h - 8);
+    }
+
+    function resetForm() {
+      editingId = null;
+      side = "BUY";
+      document.getElementById("formTitle").textContent = "Новая сделка";
+      document.getElementById("saveBtn").textContent = "Сохранить сделку";
+      document.getElementById("cancelEdit").hidden = true;
+      document.getElementById("tradeForm").reset();
+      document.getElementById("lots").value = "0.01";
+      setSide("BUY");
+      document.getElementById("formError").textContent = "";
+      updatePreview();
+    }
+
+    function setSide(next) {
+      side = next;
+      document.getElementById("sideBuy").classList.toggle("active", next === "BUY");
+      document.getElementById("sideSell").classList.toggle("active", next === "SELL");
+      updatePreview();
+    }
+
+    function fillSettings() {
+      document.getElementById("accountName").value = state.accountName;
+      document.getElementById("depositInput").value = state.deposit;
+      const box = document.getElementById("ratesBox");
+      box.innerHTML = Object.keys(DEFAULT_RATES).filter(k => k !== "RUB").map(code => `
+        <label>${code}/RUB
+          <input data-rate="${code}" type="number" step="0.0001" value="${state.rates[code] ?? ""}" />
+        </label>`).join("");
+    }
+
+    async function refreshCbr() {
+      const status = document.getElementById("cbrStatus");
+      status.textContent = "Загружаю курсы ЦБ...";
+      try {
+        const res = await fetch("https://www.cbr-xml-daily.ru/daily_json.js");
+        const data = await res.json();
+        Object.values(data.Valute).forEach(v => {
+          state.rates[v.CharCode] = v.Value / v.Nominal;
+        });
+        state.rates.RUB = 1;
+        saveState();
+        fillSettings();
+        status.textContent = "Курсы обновлены на " + new Date(data.Date).toLocaleDateString("ru-RU");
+        syncFxField();
+        updatePreview();
+        render();
+      } catch {
+        status.textContent = "Не удалось получить курсы ЦБ. Можно ввести их вручную.";
+      }
+    }
+
+    document.getElementById("sideBuy").onclick = () => setSide("BUY");
+    document.getElementById("sideSell").onclick = () => setSide("SELL");
+    ["instrument","lots","fxRate","openPrice","closePrice","openTime","closeTime"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => {
+        if (id === "instrument") syncFxField();
+        updatePreview();
+      });
+    });
+
+    document.getElementById("tradeForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const draft = currentDraft();
+      const spec = findSpec(draft.symbol);
+      try {
+        if (!spec) throw new Error("Выберите инструмент из спецификации POINT.");
+        const trade = {
+          id: editingId || ("t-" + Date.now()),
+          symbol: spec.symbol,
+          side,
+          lots: Number(draft.lots),
+          openPrice: Number(draft.openPrice),
+          closePrice: Number(draft.closePrice),
+          openTime: draft.openTime,
+          closeTime: draft.closeTime,
+          openReason: draft.openReason,
+          closeReason: draft.closeReason,
+          fxRate: spec.quote === "RUB" ? 1 : Number(draft.fxRate || state.rates[spec.quote])
+        };
+        calcTrade(trade);
+        if (editingId) state.trades = state.trades.map(t => t.id === editingId ? trade : t);
+        else state.trades.push(trade);
+        saveState();
+        resetForm();
+        render();
+      } catch (err) {
+        document.getElementById("formError").textContent = err.message;
+      }
+    });
+
+    document.getElementById("cancelEdit").onclick = resetForm;
+    document.getElementById("tradesBody").addEventListener("click", (e) => {
+      const edit = e.target.closest("[data-edit]");
+      const del = e.target.closest("[data-del]");
+      if (edit) {
+        const trade = state.trades.find(t => t.id === edit.dataset.edit);
+        editingId = trade.id;
+        document.getElementById("formTitle").textContent = "Правка сделки";
+        document.getElementById("saveBtn").textContent = "Сохранить изменения";
+        document.getElementById("cancelEdit").hidden = false;
+        document.getElementById("instrument").value = trade.symbol;
+        document.getElementById("lots").value = trade.lots;
+        document.getElementById("openPrice").value = trade.openPrice;
+        document.getElementById("closePrice").value = trade.closePrice;
+        document.getElementById("openTime").value = trade.openTime;
+        document.getElementById("closeTime").value = trade.closeTime;
+        document.getElementById("openReason").value = trade.openReason || "";
+        document.getElementById("closeReason").value = trade.closeReason || "";
+        document.getElementById("fxRate").value = trade.fxRate;
+        setSide(trade.side);
+        syncFxField();
+        updatePreview();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      if (del && confirm("Удалить эту сделку?")) {
+        state.trades = state.trades.filter(t => t.id !== del.dataset.del);
+        saveState();
+        if (editingId === del.dataset.del) resetForm();
+        render();
+      }
+    });
+
+    function cloudFormValues() {
+      return {
+        api: document.getElementById("cloudApi").value.trim().replace(/\/$/, ""),
+        email: document.getElementById("cloudEmail").value.trim(),
+        password: document.getElementById("cloudPassword").value,
+      };
+    }
+    async function cloudAuth(path) {
+      const { api, email, password } = cloudFormValues();
+      const message = document.getElementById("cloudMessage");
+      if (!api || !email || !password) {
+        message.textContent = "Укажите адрес сервера, email и пароль.";
+        return;
+      }
+      try {
+        message.textContent = path === "/api/register" ? "Создаю аккаунт..." : "Подключаюсь...";
+        const login = await fetch(api + path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        }).then(async (response) => {
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || "login_failed");
+          return data;
+        });
+        localStorage.setItem(CLOUD_KEY, JSON.stringify({ api, token: login.token, email: login.user?.email || email }));
+        await pullCloudState();
+        message.textContent = "Синхронизация включена.";
+      } catch (error) {
+        const code = error && error.message;
+        if (code === "email_taken") message.textContent = "Этот email уже зарегистрирован. Войдите с паролем.";
+        else if (code === "invalid_credentials") message.textContent = "Проверьте email и пароль. Пароль должен быть не короче 6 символов.";
+        else message.textContent = path === "/api/register"
+          ? "Не удалось зарегистрироваться. Проверьте адрес сервера, email и пароль."
+          : "Не удалось войти. Проверьте адрес сервера, email и пароль.";
+      }
+    }
+    document.getElementById("btnCloud").onclick = () => {
+      const cfg = cloudConfig();
+      document.getElementById("cloudApi").value = cfg.api || DEFAULT_CLOUD_API;
+      document.getElementById("cloudEmail").value = cfg.email || "";
+      document.getElementById("cloudPassword").value = "";
+      document.getElementById("cloudMessage").textContent = cfg.token
+        ? ("Сейчас выполнен вход" + (cfg.email ? " как " + cfg.email : " в облако") + ".")
+        : "Сейчас журнал хранится только в этом браузере.";
+      document.getElementById("cloudDialog").showModal();
+    };
+    document.getElementById("closeCloud").onclick = () => document.getElementById("cloudDialog").close();
+    document.getElementById("cloudLogout").onclick = () => {
+      localStorage.removeItem(CLOUD_KEY);
+      setSyncStatus("Локальное хранение");
+      document.getElementById("cloudMessage").textContent = "Выход выполнен. Локальные данные сохранены.";
+    };
+    document.getElementById("cloudLogin").onclick = () => cloudAuth("/api/login");
+    document.getElementById("cloudRegister").onclick = () => cloudAuth("/api/register");
+    document.getElementById("btnSettings").onclick = () => { fillSettings(); document.getElementById("settingsDialog").showModal(); };
+    document.getElementById("closeSettings").onclick = () => document.getElementById("settingsDialog").close();
+    document.getElementById("saveSettings").onclick = () => {
+      state.accountName = document.getElementById("accountName").value.trim() || "Демо счёт";
+      state.deposit = Number(document.getElementById("depositInput").value) || 0;
+      document.querySelectorAll("[data-rate]").forEach(input => {
+        state.rates[input.dataset.rate] = Number(input.value) || 0;
+      });
+      saveState();
+      document.getElementById("settingsDialog").close();
+      render();
+    };
+    document.getElementById("btnCbr").onclick = refreshCbr;
+    document.getElementById("btnSpecs").onclick = () => document.getElementById("specsDialog").showModal();
+    document.getElementById("closeSpecs").onclick = () => document.getElementById("specsDialog").close();
+    document.getElementById("btnExport").onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "журнал-сделок.json";
+      a.click();
+    };
+    document.getElementById("btnImport").onclick = () => document.getElementById("importFile").click();
+    document.getElementById("importFile").onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const parsed = JSON.parse(await file.text());
+      state = { ...defaultState(), ...parsed, rates: { ...DEFAULT_RATES, ...(parsed.rates || {}) } };
+      saveState();
+      render();
+    };
+    window.addEventListener("resize", render);
+
+    fillInstruments();
+    render();
+    pullCloudState().finally(() => refreshCbr());
+  </script>
+</body>
+</html>

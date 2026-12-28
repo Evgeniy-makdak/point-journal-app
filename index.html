@@ -84,7 +84,7 @@
     .pos { color: var(--buy); font-weight: 700; }
     .neg { color: var(--sell); font-weight: 700; }
     .muted { color: var(--muted); }
-    .row-actions { display: flex; gap: 6px; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .row-actions button { padding: 4px 8px; font-size: 12px; }
     dialog {
       border: 1px solid var(--line); border-radius: 16px; padding: 0; width: min(760px, calc(100% - 24px));
@@ -263,6 +263,30 @@
     </div>
   </dialog>
 
+  <dialog id="resultDialog">
+    <div class="dialog-body">
+      <h2>Редактировать конечный результат сделки</h2>
+      <p class="hint" id="resultHint">Если курс брокера отличается от курса ЦБ, введите финансовый результат из терминала MT5. После ОК журнал пересчитает баланс и график по этому значению.</p>
+      <div class="form-grid">
+        <label class="full">Сделка
+          <input id="resultTradeLabel" readonly />
+        </label>
+        <label>Расчёт программы, ₽
+          <input id="resultCalcValue" readonly />
+        </label>
+        <label>Конечный результат, ₽
+          <input id="resultNetInput" type="text" inputmode="decimal" />
+        </label>
+      </div>
+      <div class="error" id="resultError"></div>
+      <div class="header-actions" style="margin-top: 14px;">
+        <button class="btn primary" type="button" id="saveResult">ОК</button>
+        <button class="btn" type="button" id="resetResult">Вернуть расчёт</button>
+        <button class="btn" type="button" id="closeResult">Отмена</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="specsDialog">
     <div class="dialog-body">
       <h2>Спецификация POINT</h2>
@@ -419,6 +443,7 @@
     let state = loadState();
     let side = "BUY";
     let editingId = null;
+    let resultEditId = null;
 
     function fx(symbol, quote, digits, point, contract, swapLong, swapShort, triple) {
       return { symbol, quote, digits, point, contract, swapLong, swapShort, swapMode: "points", triple, kind: "fx" };
@@ -629,6 +654,24 @@
       return { spec, points, pnlQuote, swapQuote, nights, fxRate, pricePnlRub, swapRub, netRub };
     }
 
+    function parseMoneyInput(value) {
+      const normalized = String(value || "").trim().replace(/\s/g, "").replace(",", ".");
+      if (!normalized) return null;
+      const amount = Number(normalized);
+      return Number.isFinite(amount) ? amount : null;
+    }
+
+    function storedManualNet(trade) {
+      if (!trade || trade.manualNetRub === null || trade.manualNetRub === undefined || trade.manualNetRub === "") return null;
+      const amount = Number(trade.manualNetRub);
+      return Number.isFinite(amount) ? amount : null;
+    }
+
+    function tradeNetRub(trade, calc) {
+      const manual = storedManualNet(trade);
+      return manual == null ? calc.netRub : manual;
+    }
+
     function closedTrades() {
       return [...state.trades].sort((a, b) => a.closeTime.localeCompare(b.closeTime) || a.openTime.localeCompare(b.openTime));
     }
@@ -637,8 +680,9 @@
       let balance = Number(state.deposit) || 0;
       return closedTrades().map((trade, index) => {
         const calc = calcTrade(trade);
-        balance += calc.netRub;
-        return { trade, calc, balance, index: index + 1 };
+        const netRub = tradeNetRub(trade, calc);
+        balance += netRub;
+        return { trade, calc, netRub, balance, index: index + 1 };
       });
     }
 
@@ -711,7 +755,7 @@
       const deposit = Number(state.deposit) || 0;
       const balance = rows.length ? rows[rows.length - 1].balance : deposit;
       const pnl = balance - deposit;
-      const wins = rows.filter(r => r.calc.netRub > 0).length;
+      const wins = rows.filter(r => r.netRub > 0).length;
       document.getElementById("kpiDeposit").textContent = money(deposit);
       document.getElementById("kpiBalance").textContent = money(balance);
       const pnlEl = document.getElementById("kpiPnl");
@@ -723,7 +767,7 @@
       if (!rows.length) {
         body.innerHTML = `<tr><td colspan="11" class="muted">Пока нет сделок. Внесите первую закрытую позицию справа.</td></tr>`;
       } else {
-        body.innerHTML = rows.map(({ trade, calc, balance, index }) => `
+        body.innerHTML = rows.map(({ trade, calc, netRub, balance, index }) => `
           <tr>
             <td>${index}</td>
             <td>${trade.symbol}<div class="muted">${trade.openReason || "—"}</div></td>
@@ -733,11 +777,12 @@
             <td>${fmt(trade.closeTime)}<div class="muted">${trade.closePrice} · ${trade.closeReason || "—"}</div></td>
             <td class="num">${num(calc.points, 1)}</td>
             <td class="num">${num(calc.swapRub, 2)}</td>
-            <td class="num ${calc.netRub >= 0 ? "pos" : "neg"}">${num(calc.netRub, 2)}</td>
+            <td class="num ${netRub >= 0 ? "pos" : "neg"}">${num(netRub, 2)}${storedManualNet(trade) == null ? "" : `<div class="muted">вручную</div>`}</td>
             <td class="num">${num(balance, 2)}</td>
             <td>
               <div class="row-actions">
                 <button class="btn" data-edit="${trade.id}">Изменить</button>
+                <button class="btn" data-result="${trade.id}">Редактировать результат</button>
                 <button class="btn danger" data-del="${trade.id}">Удалить</button>
               </div>
             </td>
@@ -878,6 +923,9 @@
           closeReason: draft.closeReason,
           fxRate: spec.quote === "RUB" ? 1 : Number(draft.fxRate || state.rates[spec.quote])
         };
+        const previous = editingId ? state.trades.find(t => t.id === editingId) : null;
+        const previousManual = storedManualNet(previous);
+        if (previousManual != null) trade.manualNetRub = previousManual;
         calcTrade(trade);
         if (editingId) state.trades = state.trades.map(t => t.id === editingId ? trade : t);
         else state.trades.push(trade);
@@ -889,10 +937,39 @@
       }
     });
 
+    function openResultDialog(tradeId) {
+      const trade = state.trades.find(t => t.id === tradeId);
+      if (!trade) return;
+      const calc = calcTrade(trade);
+      const current = tradeNetRub(trade, calc);
+      resultEditId = trade.id;
+      document.getElementById("resultTradeLabel").value = `${trade.symbol} · ${trade.side} · ${trade.lots} лот`;
+      document.getElementById("resultCalcValue").value = num(calc.netRub, 2);
+      document.getElementById("resultNetInput").value = num(current, 2);
+      document.getElementById("resultError").textContent = "";
+      document.getElementById("resetResult").hidden = storedManualNet(trade) == null;
+      document.getElementById("resultDialog").showModal();
+      document.getElementById("resultNetInput").focus();
+    }
+
+    function closeResultDialog() {
+      resultEditId = null;
+      document.getElementById("resultDialog").close();
+    }
+
     document.getElementById("cancelEdit").onclick = resetForm;
     document.getElementById("tradesBody").addEventListener("click", (e) => {
       const edit = e.target.closest("[data-edit]");
+      const resultBtn = e.target.closest("[data-result]");
       const del = e.target.closest("[data-del]");
+      if (resultBtn) {
+        try {
+          openResultDialog(resultBtn.dataset.result);
+        } catch (err) {
+          document.getElementById("formError").textContent = err.message;
+        }
+        return;
+      }
       if (edit) {
         const trade = state.trades.find(t => t.id === edit.dataset.edit);
         editingId = trade.id;
@@ -958,6 +1035,31 @@
           : "Не удалось войти. Проверьте адрес сервера, email и пароль.";
       }
     }
+    document.getElementById("saveResult").onclick = () => {
+      const trade = state.trades.find(t => t.id === resultEditId);
+      const error = document.getElementById("resultError");
+      if (!trade) {
+        closeResultDialog();
+        return;
+      }
+      const amount = parseMoneyInput(document.getElementById("resultNetInput").value);
+      if (amount == null) {
+        error.textContent = "Введите конечный результат числом, например 231,48 или -150.";
+        return;
+      }
+      trade.manualNetRub = amount;
+      saveState();
+      closeResultDialog();
+      render();
+    };
+    document.getElementById("resetResult").onclick = () => {
+      const trade = state.trades.find(t => t.id === resultEditId);
+      if (trade) delete trade.manualNetRub;
+      saveState();
+      closeResultDialog();
+      render();
+    };
+    document.getElementById("closeResult").onclick = closeResultDialog;
     document.getElementById("btnCloud").onclick = () => {
       const cfg = cloudConfig();
       document.getElementById("cloudApi").value = cfg.api || DEFAULT_CLOUD_API;

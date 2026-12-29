@@ -1526,6 +1526,7 @@
         id: "t-" + Date.now(),
         screenshots: tradeScreenshots(source).slice()
       };
+      delete copy.manualNetRub;
       state.trades.splice(index + 1, 0, copy);
       saveState();
       render();

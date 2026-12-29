@@ -65,6 +65,7 @@
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
     label, .field-label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
     label.full, .full { grid-column: 1 / -1; }
+    .mobile-seconds { display: none; }
     .full { display: flex; flex-direction: column; gap: 4px; }
     input, select, textarea {
       border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 10px;
@@ -146,6 +147,7 @@
       .app { padding: 16px 14px calc(28px + env(safe-area-inset-bottom)); }
       .header-actions .btn, .side-toggle button, #tradeForm .btn { min-height: 44px; }
       input, select, textarea { font-size: 16px; width: 100%; max-width: 100%; }
+      .mobile-seconds { display: flex; }
       .table-card { overflow: visible; }
       .table-card table, .table-card thead, .table-card tbody, .table-card th, .table-card td, .table-card tr { display: block; width: 100%; }
       .table-card thead { display: none; }
@@ -267,11 +269,17 @@
             <label>Время открытия
               <input id="openTime" type="datetime-local" step="1" required />
             </label>
+            <label class="mobile-seconds">Секунды открытия
+              <input id="openSeconds" type="number" min="0" max="59" step="1" value="0" inputmode="numeric" />
+            </label>
             <label>Цена закрытия
               <input id="closePrice" type="number" step="0.00001" />
             </label>
             <label>Время закрытия
               <input id="closeTime" type="datetime-local" step="1" />
+            </label>
+            <label class="mobile-seconds">Секунды закрытия
+              <input id="closeSeconds" type="number" min="0" max="59" step="1" value="0" inputmode="numeric" />
             </label>
             <div class="orders">
               <h3>Отложенные ордера</h3>
@@ -622,6 +630,7 @@
         const parsed = JSON.parse(raw);
         parsed.rates = { ...DEFAULT_RATES, ...(parsed.rates || {}) };
         parsed.trades = Array.isArray(parsed.trades) ? parsed.trades : [];
+        parsed.deletedTradeIds = parsed.deletedTradeIds && typeof parsed.deletedTradeIds === "object" ? parsed.deletedTradeIds : {};
         return parsed;
       } catch {
         return defaultState();
@@ -652,11 +661,62 @@
     }
 
     let cloudSaveTimer = null;
+    let replaceCloudOnce = false;
     function queueCloudSave() {
       const cfg = cloudConfig();
       if (!cfg.token || !cfg.api) return;
       clearTimeout(cloudSaveTimer);
       cloudSaveTimer = setTimeout(() => { pushCloudState(); }, 400);
+    }
+
+    function journalTime(value) {
+      const time = Date.parse(value || "");
+      return Number.isFinite(time) ? time : 0;
+    }
+
+    function deletedMap(value) {
+      return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    }
+
+    function mergeDeletedTradeIds(left, right) {
+      const deleted = { ...deletedMap(left) };
+      Object.entries(deletedMap(right)).forEach(([id, value]) => {
+        if (!deleted[id] || journalTime(value) >= journalTime(deleted[id])) deleted[id] = value;
+      });
+      return deleted;
+    }
+
+    function mergeJournals(local, remote) {
+      const localJournal = local && typeof local === "object" ? local : defaultState();
+      const remoteJournal = remote && typeof remote === "object" ? remote : defaultState();
+      const remoteNewer = journalTime(remoteJournal.updatedAt) > journalTime(localJournal.updatedAt);
+      const newer = remoteNewer ? remoteJournal : localJournal;
+      const older = remoteNewer ? localJournal : remoteJournal;
+      const deletedTradeIds = mergeDeletedTradeIds(localJournal.deletedTradeIds, remoteJournal.deletedTradeIds);
+      const trades = new Map();
+      (Array.isArray(older.trades) ? older.trades : []).forEach(trade => {
+        if (trade && trade.id) trades.set(trade.id, trade);
+      });
+      (Array.isArray(newer.trades) ? newer.trades : []).forEach(trade => {
+        if (trade && trade.id) trades.set(trade.id, trade);
+      });
+      return {
+        ...defaultState(),
+        ...newer,
+        rates: { ...DEFAULT_RATES, ...(newer.rates || {}) },
+        trades: [...trades.values()].filter(trade => trade && trade.id && !deletedTradeIds[trade.id]),
+        deletedTradeIds,
+        updatedAt: newer.updatedAt || older.updatedAt || null,
+      };
+    }
+
+    function journalSignature(journal) {
+      return JSON.stringify({
+        trades: Array.isArray(journal?.trades) ? journal.trades : [],
+        deletedTradeIds: deletedMap(journal?.deletedTradeIds),
+        deposit: journal?.deposit,
+        accountName: journal?.accountName,
+      });
     }
 
     async function cloudFetch(path, options = {}) {
@@ -680,8 +740,18 @@
       if (!cfg.token || !cfg.api) return;
       try {
         setSyncStatus("Сохраняю в облако...");
-        await cloudFetch("/api/journal", { method: "PUT", body: JSON.stringify(state) });
+        const replace = replaceCloudOnce;
+        const saved = await cloudFetch("/api/journal", {
+          method: "PUT",
+          body: JSON.stringify(replace ? { ...state, replaceJournal: true } : state),
+        });
+        if (replace) replaceCloudOnce = false;
+        if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
+        if (saved && saved.deletedTradeIds) state.deletedTradeIds = deletedMap(saved.deletedTradeIds);
+        if (saved && Array.isArray(saved.trades)) state.trades = saved.trades;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         setSyncStatus("Облако: сохранено");
+        render();
       } catch {
         setSyncStatus("Облако недоступно, журнал сохранён локально");
       }
@@ -696,22 +766,15 @@
       try {
         setSyncStatus("Загружаю из облака...");
         const remote = await cloudFetch("/api/journal");
-        const remoteTrades = Array.isArray(remote.trades) ? remote.trades : [];
-        const localTrades = Array.isArray(state.trades) ? state.trades : [];
-        if (!remoteTrades.length && localTrades.length) {
+        const localBefore = state;
+        const merged = mergeJournals(state, remote);
+        state = merged;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (journalSignature(merged) !== journalSignature(remote) || journalSignature(localBefore) !== journalSignature(remote)) {
           await pushCloudState();
-          return;
+        } else {
+          setSyncStatus("Облако: журнал загружен");
         }
-        if (remoteTrades.length || remote.updatedAt) {
-          state = {
-            ...defaultState(),
-            ...remote,
-            rates: { ...DEFAULT_RATES, ...(remote.rates || {}) },
-            trades: remoteTrades,
-          };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        }
-        setSyncStatus("Облако: журнал загружен");
         render();
       } catch {
         setSyncStatus("Облако недоступно, открыт локальный журнал");
@@ -752,6 +815,42 @@
       if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)) return raw + ":00";
       if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(raw)) return raw.slice(0, 19);
       return raw;
+    }
+
+    function mobileTimeUi() {
+      return window.matchMedia("(max-width: 980px)").matches;
+    }
+
+    function clampSeconds(value) {
+      const seconds = Number(value);
+      if (!Number.isFinite(seconds)) return "00";
+      return String(Math.min(59, Math.max(0, Math.trunc(seconds)))).padStart(2, "0");
+    }
+
+    function secondsPart(value) {
+      const match = String(value || "").match(/T\d{2}:\d{2}:(\d{2})/);
+      return match ? match[1] : "00";
+    }
+
+    function fillSecondsField(timeId, secondsId) {
+      const field = document.getElementById(secondsId);
+      if (field) field.value = String(Number(secondsPart(document.getElementById(timeId).value)));
+    }
+
+    function applyMobileSeconds(timeId, secondsId) {
+      const input = document.getElementById(timeId);
+      if (!input || !input.value) return "";
+      if (!mobileTimeUi()) return input.value;
+      const next = input.value.slice(0, 16) + ":" + clampSeconds(document.getElementById(secondsId).value);
+      if (input.value !== next) input.value = next;
+      return next;
+    }
+
+    function syncTimeSeconds(timeId, secondsId, source) {
+      const input = document.getElementById(timeId);
+      if (!input) return;
+      if (source === "seconds" || !/T\d{2}:\d{2}:\d{2}/.test(input.value)) applyMobileSeconds(timeId, secondsId);
+      else fillSecondsField(timeId, secondsId);
     }
 
     function isClosedTrade(trade) {
@@ -983,8 +1082,8 @@
         lots: document.getElementById("lots").value,
         openPrice: document.getElementById("openPrice").value,
         closePrice: document.getElementById("closePrice").value,
-        openTime: document.getElementById("openTime").value,
-        closeTime: document.getElementById("closeTime").value,
+        openTime: applyMobileSeconds("openTime", "openSeconds") || document.getElementById("openTime").value,
+        closeTime: applyMobileSeconds("closeTime", "closeSeconds") || document.getElementById("closeTime").value,
         fxRate: document.getElementById("fxRate").value,
         stopLoss: document.getElementById("stopLoss").value,
         takeProfit: document.getElementById("takeProfit").value,
@@ -1169,6 +1268,8 @@
       document.getElementById("stopLoss").value = "";
       document.getElementById("takeProfit").value = "";
       document.getElementById("shotInput").value = "";
+      document.getElementById("openSeconds").value = "0";
+      document.getElementById("closeSeconds").value = "0";
       draftScreenshots = [];
       renderShotDraft();
       setSide("BUY");
@@ -1221,9 +1322,20 @@
 
     document.getElementById("sideBuy").onclick = () => setSide("BUY");
     document.getElementById("sideSell").onclick = () => setSide("SELL");
-    ["instrument","lots","fxRate","openPrice","closePrice","openTime","closeTime","stopLoss","takeProfit"].forEach(id => {
+    ["instrument","lots","fxRate","openPrice","closePrice","openTime","closeTime","openSeconds","closeSeconds","stopLoss","takeProfit"].forEach(id => {
       document.getElementById(id).addEventListener("input", () => {
         if (id === "instrument") syncFxField();
+        if (id === "openTime") syncTimeSeconds("openTime", "openSeconds", "time");
+        if (id === "closeTime") syncTimeSeconds("closeTime", "closeSeconds", "time");
+        if (id === "openSeconds") syncTimeSeconds("openTime", "openSeconds", "seconds");
+        if (id === "closeSeconds") syncTimeSeconds("closeTime", "closeSeconds", "seconds");
+        updatePreview();
+      });
+      document.getElementById(id).addEventListener("change", () => {
+        if (id === "openTime") syncTimeSeconds("openTime", "openSeconds", "time");
+        if (id === "closeTime") syncTimeSeconds("closeTime", "closeSeconds", "time");
+        if (id === "openSeconds") syncTimeSeconds("openTime", "openSeconds", "seconds");
+        if (id === "closeSeconds") syncTimeSeconds("closeTime", "closeSeconds", "seconds");
         updatePreview();
       });
     });
@@ -1319,6 +1431,7 @@
       try {
         if (pending.action === "delete") {
           state.trades = state.trades.filter(t => t.id !== pending.tradeId);
+          state.deletedTradeIds = { ...deletedMap(state.deletedTradeIds), [pending.tradeId]: new Date().toISOString() };
           saveState();
           if (editingId === pending.tradeId) resetForm();
           render();
@@ -1405,6 +1518,8 @@
         document.getElementById("closePrice").value = trade.closePrice ?? "";
         document.getElementById("openTime").value = toDateTimeLocal(trade.openTime);
         document.getElementById("closeTime").value = toDateTimeLocal(trade.closeTime);
+        fillSecondsField("openTime", "openSeconds");
+        fillSecondsField("closeTime", "closeSeconds");
         document.getElementById("openReason").value = trade.openReason || "";
         document.getElementById("closeReason").value = trade.closeReason || "";
         document.getElementById("fxRate").value = trade.fxRate;
@@ -1527,7 +1642,8 @@
       const file = e.target.files[0];
       if (!file) return;
       const parsed = JSON.parse(await file.text());
-      state = { ...defaultState(), ...parsed, rates: { ...DEFAULT_RATES, ...(parsed.rates || {}) } };
+      state = { ...defaultState(), ...parsed, rates: { ...DEFAULT_RATES, ...(parsed.rates || {}) }, deletedTradeIds: deletedMap(parsed.deletedTradeIds) };
+      replaceCloudOnce = true;
       saveState();
       render();
     };

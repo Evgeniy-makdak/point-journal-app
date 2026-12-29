@@ -1174,6 +1174,7 @@
             <td data-label="">
               <div class="row-actions">
                 <button class="btn" data-edit="${trade.id}">Изменить</button>
+                <button class="btn" data-dup="${trade.id}">Дублировать сделку</button>
                 <button class="btn" data-result="${trade.id}">Редактировать результат</button>
                 <button class="btn danger" data-del="${trade.id}">Удалить</button>
               </div>
@@ -1195,6 +1196,7 @@
             <td data-label="">
               <div class="row-actions">
                 <button class="btn" data-edit="${trade.id}">Изменить</button>
+                <button class="btn" data-dup="${trade.id}">Дублировать сделку</button>
                 <button class="btn danger" data-del="${trade.id}">Удалить</button>
               </div>
             </td>
@@ -1487,10 +1489,54 @@
       if (e.target.id === "shotDialog") closeShot();
     });
 
+    function startEdit(tradeId) {
+      const trade = state.trades.find(t => t.id === tradeId);
+      if (!trade) return;
+      editingId = trade.id;
+      document.getElementById("formTitle").textContent = "Правка сделки";
+      document.getElementById("saveBtn").textContent = "Сохранить изменения";
+      document.getElementById("cancelEdit").hidden = false;
+      document.getElementById("instrument").value = trade.symbol;
+      document.getElementById("lots").value = trade.lots;
+      document.getElementById("openPrice").value = trade.openPrice;
+      document.getElementById("closePrice").value = trade.closePrice ?? "";
+      document.getElementById("openTime").value = toDateTimeLocal(trade.openTime);
+      document.getElementById("closeTime").value = toDateTimeLocal(trade.closeTime);
+      fillSecondsField("openTime", "openSeconds");
+      fillSecondsField("closeTime", "closeSeconds");
+      document.getElementById("openReason").value = trade.openReason || "";
+      document.getElementById("closeReason").value = trade.closeReason || "";
+      document.getElementById("fxRate").value = trade.fxRate;
+      document.getElementById("stopLoss").value = Number(trade.stopLoss) > 0 ? trade.stopLoss : "";
+      document.getElementById("takeProfit").value = storedTakeProfit(trade) ?? "";
+      draftScreenshots = tradeScreenshots(trade).slice();
+      renderShotDraft();
+      setSide(trade.side);
+      syncFxField();
+      updatePreview();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function duplicateTrade(tradeId) {
+      const index = state.trades.findIndex(t => t.id === tradeId);
+      if (index < 0) return;
+      const source = state.trades[index];
+      const copy = {
+        ...source,
+        id: "t-" + Date.now(),
+        screenshots: tradeScreenshots(source).slice()
+      };
+      state.trades.splice(index + 1, 0, copy);
+      saveState();
+      render();
+      startEdit(copy.id);
+    }
+
     document.getElementById("cancelEdit").onclick = resetForm;
     document.getElementById("tradesBody").addEventListener("click", (e) => {
       const shot = e.target.closest("[data-shot]");
       const edit = e.target.closest("[data-edit]");
+      const dup = e.target.closest("[data-dup]");
       const resultBtn = e.target.closest("[data-result]");
       const del = e.target.closest("[data-del]");
       if (shot) {
@@ -1506,32 +1552,8 @@
         }
         return;
       }
-      if (edit) {
-        const trade = state.trades.find(t => t.id === edit.dataset.edit);
-        editingId = trade.id;
-        document.getElementById("formTitle").textContent = "Правка сделки";
-        document.getElementById("saveBtn").textContent = "Сохранить изменения";
-        document.getElementById("cancelEdit").hidden = false;
-        document.getElementById("instrument").value = trade.symbol;
-        document.getElementById("lots").value = trade.lots;
-        document.getElementById("openPrice").value = trade.openPrice;
-        document.getElementById("closePrice").value = trade.closePrice ?? "";
-        document.getElementById("openTime").value = toDateTimeLocal(trade.openTime);
-        document.getElementById("closeTime").value = toDateTimeLocal(trade.closeTime);
-        fillSecondsField("openTime", "openSeconds");
-        fillSecondsField("closeTime", "closeSeconds");
-        document.getElementById("openReason").value = trade.openReason || "";
-        document.getElementById("closeReason").value = trade.closeReason || "";
-        document.getElementById("fxRate").value = trade.fxRate;
-        document.getElementById("stopLoss").value = Number(trade.stopLoss) > 0 ? trade.stopLoss : "";
-        document.getElementById("takeProfit").value = storedTakeProfit(trade) ?? "";
-        draftScreenshots = tradeScreenshots(trade).slice();
-        renderShotDraft();
-        setSide(trade.side);
-        syncFxField();
-        updatePreview();
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
+      if (edit) startEdit(edit.dataset.edit);
+      if (dup) duplicateTrade(dup.dataset.dup);
       if (del) openTradeConfirm("delete", del.dataset.del);
     });
 

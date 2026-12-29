@@ -70,14 +70,13 @@
     .side-toggle button.active.sell { background: #f8e4e4; border-color: var(--sell); color: var(--sell); font-weight: 700; }
     .orders {
       grid-column: 1 / -1; margin-top: 2px; padding: 12px; border-radius: 12px; background: #f7f3ea;
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(8.6rem, 1fr)); gap: 8px 12px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: start;
     }
     .orders h3 { grid-column: 1 / -1; margin: 0; font-size: 14px; }
     .orders label { min-width: 0; }
     .orders input { width: 100%; min-width: 0; }
     .orders .sl input { border-color: #e2b4b4; }
     .orders .tp input { border-color: #b7d4c8; }
-    .order-note { font-size: 12px; color: var(--muted); }
     .levels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     .level { font-size: 11px; border-radius: 999px; padding: 2px 7px; border: 1px solid var(--line); background: #fff; }
     .level.sl { color: var(--sell); border-color: #e2b4b4; }
@@ -184,13 +183,11 @@
             </label>
             <div class="orders">
               <h3>Отложенные ордера</h3>
-              <label class="sl">Стоп-лосс, котировка
+              <label class="sl">Стоп-лосс
                 <input id="stopLoss" type="number" step="any" />
-                <span class="order-note" id="slNote">Укажите котировку</span>
               </label>
-              <label class="tp">Тейк-профит, котировка
+              <label class="tp">Тейк-профит
                 <input id="takeProfit" type="number" step="any" />
-                <span class="order-note" id="tpNote">Укажите котировку</span>
               </label>
             </div>
             <label class="full">Почему открыли сделку
@@ -660,10 +657,6 @@
       return !value || value === defaultOpenReason("BUY") || value === defaultOpenReason("SELL") || value === previousOpenReason("BUY") || value === previousOpenReason("SELL") || value === olderOpenReason("BUY") || value === olderOpenReason("SELL");
     }
 
-    function formatPrice(value, spec) {
-      return Number(value).toFixed(spec.digits);
-    }
-
     function quoteLevel(value) {
       if (value === "" || value == null) return null;
       const price = Number(value);
@@ -674,24 +667,6 @@
       if (Number(trade.takeProfit) > 0) return trade.takeProfit;
       if (Number(trade.takeProfit1) > 0) return trade.takeProfit1;
       return null;
-    }
-
-    function levelNote(value) {
-      if (value === "" || value == null) return "Укажите котировку";
-      const spec = findSpec(document.getElementById("instrument").value);
-      const open = Number(document.getElementById("openPrice").value);
-      const level = Number(value);
-      if (!(level > 0)) return "Укажите котировку больше нуля";
-      if (!spec || !(open > 0)) return "Укажите инструмент и цену открытия";
-      const delta = level - open;
-      if (delta === 0) return "Совпадает с ценой открытия";
-      const sign = delta > 0 ? "+" : "−";
-      return `${sign}${formatPrice(Math.abs(delta), spec)} от открытия`;
-    }
-
-    function updateLevelNotes() {
-      document.getElementById("slNote").textContent = levelNote(document.getElementById("stopLoss").value);
-      document.getElementById("tpNote").textContent = levelNote(document.getElementById("takeProfit").value);
     }
 
     function levelsHtml(trade) {
@@ -987,7 +962,6 @@
       setSide("BUY");
       document.getElementById("openReason").value = defaultOpenReason("BUY");
       document.getElementById("formError").textContent = "";
-      updateLevelNotes();
       updatePreview();
     }
 
@@ -998,7 +972,6 @@
       if (isDefaultOpenReason(document.getElementById("openReason").value)) {
         document.getElementById("openReason").value = defaultOpenReason(next);
       }
-      updateLevelNotes();
       updatePreview();
     }
 
@@ -1038,7 +1011,6 @@
     ["instrument","lots","fxRate","openPrice","closePrice","openTime","closeTime","stopLoss","takeProfit"].forEach(id => {
       document.getElementById(id).addEventListener("input", () => {
         if (id === "instrument") syncFxField();
-        if (id === "instrument" || id === "openPrice" || id === "stopLoss" || id === "takeProfit") updateLevelNotes();
         updatePreview();
       });
     });
@@ -1141,7 +1113,6 @@
         document.getElementById("takeProfit").value = storedTakeProfit(trade) ?? "";
         setSide(trade.side);
         syncFxField();
-        updateLevelNotes();
         updatePreview();
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
@@ -1268,7 +1239,6 @@
 
     fillInstruments();
     document.getElementById("openReason").value = defaultOpenReason(side);
-    updateLevelNotes();
     render();
     pullCloudState().finally(() => refreshCbr());
   </script>

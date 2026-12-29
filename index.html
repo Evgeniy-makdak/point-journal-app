@@ -871,7 +871,7 @@
             <td>${fmt(trade.closeTime)}<div class="muted">${trade.closePrice} · ${trade.closeReason || "—"}</div></td>
             <td class="num">${num(calc.points, 1)}</td>
             <td class="num">${num(calc.swapRub, 2)}</td>
-            <td class="num ${netRub >= 0 ? "pos" : "neg"}">${num(netRub, 2)}${storedManualNet(trade) == null ? "" : `<div class="muted">вручную</div>`}</td>
+            <td class="num ${netRub >= 0 ? "pos" : "neg"}">${num(netRub, 2)}${storedManualNet(trade) == null ? "" : `<div class="muted">корректировка</div>`}</td>
             <td class="num">${num(balance, 2)}</td>
             <td>
               <div class="row-actions">

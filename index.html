@@ -184,17 +184,13 @@
             </label>
             <div class="orders">
               <h3>Отложенные ордера</h3>
-              <label class="sl">Стоп-лосс
-                <input id="stopLoss" type="number" step="any" />
-                <span class="order-note" id="slNote">−10 пунктов</span>
+              <label class="sl">Стоп-лосс, пункты
+                <input id="stopLoss" type="number" step="any" value="-10" />
+                <span class="order-note" id="slNote">Цена появится после цены открытия</span>
               </label>
-              <label class="tp">Тейк-профит 1
-                <input id="takeProfit1" type="number" step="any" />
-                <span class="order-note" id="tp1Note">+10 пунктов</span>
-              </label>
-              <label class="tp">Тейк-профит 2
-                <input id="takeProfit2" type="number" step="any" />
-                <span class="order-note" id="tp2Note">+20 пунктов · сейф</span>
+              <label class="tp">Тейк-профит, пункты
+                <input id="takeProfit" type="number" step="any" value="10" />
+                <span class="order-note" id="tpNote">Цена появится после цены открытия</span>
               </label>
             </div>
             <label class="full">Почему открыли сделку
@@ -641,7 +637,8 @@
       return Boolean(trade && trade.closeTime && Number(trade.closePrice) > 0);
     }
 
-    const DEFAULT_REASON_TAIL = "По умолчанию sl выставлен на -10 пунктов с учётом спецификации контракта, первый tp на +10 пунктов с учётом спецификации контракта, второй +20 пунктов (правило сейф).";
+    const DEFAULT_REASON_TAIL = "По умолчанию sl выставлен на -10 пунктов с учётом спецификации контракта, tp на +10 пунктов с учётом спецификации контракта.";
+    const PREVIOUS_REASON_TAIL = "По умолчанию sl выставлен на -10 пунктов с учётом спецификации контракта, первый tp на +10 пунктов с учётом спецификации контракта, второй +20 пунктов (правило сейф).";
     let autoLevels = null;
 
     function defaultOpenReason(tradeSide) {
@@ -649,46 +646,60 @@
       return `Выход из зоны интересов ${who}. ${DEFAULT_REASON_TAIL}`;
     }
 
+    function previousOpenReason(tradeSide) {
+      const who = tradeSide === "SELL" ? "продавцов" : "покупателей";
+      return `Выход из зоны интересов ${who}. ${PREVIOUS_REASON_TAIL}`;
+    }
+
     function isDefaultOpenReason(text) {
       const value = String(text || "").trim();
-      return !value || value === defaultOpenReason("BUY") || value === defaultOpenReason("SELL");
+      return !value || value === defaultOpenReason("BUY") || value === defaultOpenReason("SELL") || value === previousOpenReason("BUY") || value === previousOpenReason("SELL");
     }
 
     function formatPrice(value, spec) {
       return Number(value).toFixed(spec.digits);
     }
 
-    function defaultLevels(spec, tradeSide, openPrice) {
-      const open = Number(openPrice);
-      if (!spec || !(open > 0)) return null;
+    function defaultPointLevels(tradeSide) {
       const dir = tradeSide === "SELL" ? -1 : 1;
-      return {
-        stopLoss: formatPrice(open - dir * 10 * spec.point, spec),
-        takeProfit1: formatPrice(open + dir * 10 * spec.point, spec),
-        takeProfit2: formatPrice(open + dir * 20 * spec.point, spec)
-      };
+      return { stopLoss: String(-10 * dir), takeProfit: String(10 * dir) };
     }
 
-    function optionalPrice(value) {
-      if (value === "" || value == null) return null;
-      const amount = Number(value);
-      return amount > 0 ? amount : null;
+    function priceFromPoints(openPrice, points, spec) {
+      const open = Number(openPrice);
+      const offset = Number(points);
+      if (!spec || !(open > 0) || points === "" || points == null || !Number.isFinite(offset)) return null;
+      const price = Number(formatPrice(open + offset * spec.point, spec));
+      return price > 0 ? price : null;
     }
 
-    function levelNote(price, fallback) {
-      const spec = findSpec(document.getElementById("instrument").value);
-      const open = Number(document.getElementById("openPrice").value);
+    function pointsFromPrice(openPrice, price, spec) {
+      const open = Number(openPrice);
       const level = Number(price);
-      if (!spec || !(open > 0) || !(level > 0)) return fallback;
+      if (!spec || !(open > 0) || !(level > 0)) return "";
       const points = (level - open) / spec.point;
-      const sign = points > 0 ? "+" : "";
-      return `${sign}${num(points, 1)} п. от открытия`;
+      const rounded = Math.round(points * 10) / 10;
+      return String(rounded);
+    }
+
+    function storedTakeProfit(trade) {
+      if (Number(trade.takeProfit) > 0) return trade.takeProfit;
+      if (Number(trade.takeProfit1) > 0) return trade.takeProfit1;
+      return null;
+    }
+
+    function levelNote(points) {
+      if (points === "" || points == null) return "Цена появится после цены открытия";
+      const spec = findSpec(document.getElementById("instrument").value);
+      const open = document.getElementById("openPrice").value;
+      const price = priceFromPoints(open, points, spec);
+      if (price == null) return "Укажите инструмент и цену открытия";
+      return formatPrice(price, spec);
     }
 
     function updateLevelNotes() {
-      document.getElementById("slNote").textContent = levelNote(document.getElementById("stopLoss").value, "−10 пунктов");
-      document.getElementById("tp1Note").textContent = levelNote(document.getElementById("takeProfit1").value, "+10 пунктов");
-      document.getElementById("tp2Note").textContent = levelNote(document.getElementById("takeProfit2").value, "+20 пунктов · сейф");
+      document.getElementById("slNote").textContent = levelNote(document.getElementById("stopLoss").value);
+      document.getElementById("tpNote").textContent = levelNote(document.getElementById("takeProfit").value);
     }
 
     function syncDefaultLevels() {
@@ -696,27 +707,25 @@
         updateLevelNotes();
         return;
       }
-      const next = defaultLevels(findSpec(document.getElementById("instrument").value), side, document.getElementById("openPrice").value);
+      const next = defaultPointLevels(side);
       const fields = {
         stopLoss: document.getElementById("stopLoss"),
-        takeProfit1: document.getElementById("takeProfit1"),
-        takeProfit2: document.getElementById("takeProfit2")
+        takeProfit: document.getElementById("takeProfit")
       };
-      if (next) {
-        Object.keys(fields).forEach(key => {
-          const current = fields[key].value;
-          const previous = autoLevels ? autoLevels[key] : "";
-          if (!current || current === previous) fields[key].value = next[key];
-        });
-        autoLevels = next;
-      }
+      Object.keys(fields).forEach(key => {
+        const current = fields[key].value;
+        const previous = autoLevels ? autoLevels[key] : "";
+        if (!current || current === previous) fields[key].value = next[key];
+      });
+      autoLevels = next;
       updateLevelNotes();
     }
 
     function levelsHtml(trade) {
       const parts = [];
+      const takeProfit = storedTakeProfit(trade);
       if (Number(trade.stopLoss) > 0) parts.push(`<span class="level sl">SL ${trade.stopLoss}</span>`);
-      if (Number(trade.takeProfit1) > 0) parts.push(`<span class="level tp">TP1 ${trade.takeProfit1}</span>`);
+      if (takeProfit) parts.push(`<span class="level tp">TP ${takeProfit}</span>`);
       if (Number(trade.takeProfit2) > 0) parts.push(`<span class="level tp">TP2 ${trade.takeProfit2}</span>`);
       return parts.length ? `<div class="levels">${parts.join("")}</div>` : "";
     }
@@ -835,8 +844,7 @@
         closeTime: document.getElementById("closeTime").value,
         fxRate: document.getElementById("fxRate").value,
         stopLoss: document.getElementById("stopLoss").value,
-        takeProfit1: document.getElementById("takeProfit1").value,
-        takeProfit2: document.getElementById("takeProfit2").value,
+        takeProfit: document.getElementById("takeProfit").value,
         openReason: document.getElementById("openReason").value.trim(),
         closeReason: document.getElementById("closeReason").value.trim()
       };
@@ -1002,6 +1010,8 @@
       document.getElementById("tradeForm").reset();
       document.getElementById("lots").value = "0.01";
       autoLevels = null;
+      document.getElementById("stopLoss").value = "-10";
+      document.getElementById("takeProfit").value = "10";
       setSide("BUY");
       document.getElementById("openReason").value = defaultOpenReason("BUY");
       document.getElementById("formError").textContent = "";
@@ -1053,11 +1063,11 @@
 
     document.getElementById("sideBuy").onclick = () => setSide("BUY");
     document.getElementById("sideSell").onclick = () => setSide("SELL");
-    ["instrument","lots","fxRate","openPrice","closePrice","openTime","closeTime","stopLoss","takeProfit1","takeProfit2"].forEach(id => {
+    ["instrument","lots","fxRate","openPrice","closePrice","openTime","closeTime","stopLoss","takeProfit"].forEach(id => {
       document.getElementById(id).addEventListener("input", () => {
         if (id === "instrument") syncFxField();
         if (id === "instrument" || id === "openPrice") syncDefaultLevels();
-        else if (id === "stopLoss" || id === "takeProfit1" || id === "takeProfit2") updateLevelNotes();
+        else if (id === "stopLoss" || id === "takeProfit") updateLevelNotes();
         updatePreview();
       });
     });
@@ -1080,18 +1090,19 @@
           openReason: draft.openReason,
           closeReason: draft.closeReason,
           fxRate: spec.quote === "RUB" ? 1 : Number(draft.fxRate || state.rates[spec.quote]),
-          stopLoss: optionalPrice(draft.stopLoss),
-          takeProfit1: optionalPrice(draft.takeProfit1),
-          takeProfit2: optionalPrice(draft.takeProfit2)
+          stopLoss: priceFromPoints(draft.openPrice, draft.stopLoss, spec),
+          takeProfit: priceFromPoints(draft.openPrice, draft.takeProfit, spec)
         };
-        if ((draft.stopLoss && !(Number(draft.stopLoss) > 0)) || (draft.takeProfit1 && !(Number(draft.takeProfit1) > 0)) || (draft.takeProfit2 && !(Number(draft.takeProfit2) > 0))) {
-          throw new Error("Проверьте цены стоп-лосса и тейк-профита.");
+        trade.takeProfit1 = trade.takeProfit;
+        if ((draft.stopLoss !== "" && trade.stopLoss == null) || (draft.takeProfit !== "" && trade.takeProfit == null)) {
+          throw new Error("Проверьте пункты стоп-лосса и тейк-профита.");
         }
         if (!(trade.lots > 0) || !(trade.openPrice > 0) || !trade.openTime) throw new Error("Проверьте цены, объём и время открытия.");
         if ((draft.closePrice && !draft.closeTime) || (!draft.closePrice && draft.closeTime)) {
           throw new Error("Для закрытия укажите и цену, и время закрытия.");
         }
         const previous = editingId ? state.trades.find(t => t.id === editingId) : null;
+        if (previous && Number(previous.takeProfit2) > 0) trade.takeProfit2 = previous.takeProfit2;
         const previousManual = storedManualNet(previous);
         if (isClosedTrade(trade)) {
           if (previousManual != null) trade.manualNetRub = previousManual;
@@ -1155,9 +1166,9 @@
         document.getElementById("openReason").value = trade.openReason || "";
         document.getElementById("closeReason").value = trade.closeReason || "";
         document.getElementById("fxRate").value = trade.fxRate;
-        document.getElementById("stopLoss").value = trade.stopLoss ?? "";
-        document.getElementById("takeProfit1").value = trade.takeProfit1 ?? "";
-        document.getElementById("takeProfit2").value = trade.takeProfit2 ?? "";
+        const editSpec = findSpec(trade.symbol);
+        document.getElementById("stopLoss").value = pointsFromPrice(trade.openPrice, trade.stopLoss, editSpec);
+        document.getElementById("takeProfit").value = pointsFromPrice(trade.openPrice, storedTakeProfit(trade), editSpec);
         autoLevels = null;
         setSide(trade.side);
         syncFxField();
@@ -1288,7 +1299,7 @@
 
     fillInstruments();
     document.getElementById("openReason").value = defaultOpenReason(side);
-    updateLevelNotes();
+    syncDefaultLevels();
     render();
     pullCloudState().finally(() => refreshCbr());
   </script>

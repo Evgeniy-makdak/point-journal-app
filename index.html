@@ -2,7 +2,14 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f5f4c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Журнал POINT" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" href="icon-192.png" />
   <title>Журнал сделок POINT</title>
   <style>
     :root {
@@ -132,6 +139,70 @@
     }
     @media (max-width: 640px) {
       .kpis, .layout, .form-grid, .preview, .rates, .orders { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 980px) {
+      html, body { overflow-x: hidden; }
+      .app { padding: 16px 14px calc(28px + env(safe-area-inset-bottom)); }
+      .header-actions .btn, .side-toggle button, #tradeForm .btn { min-height: 44px; }
+      input, select, textarea { font-size: 16px; width: 100%; max-width: 100%; }
+      .table-card { overflow: visible; }
+      .table-card table, .table-card thead, .table-card tbody, .table-card th, .table-card td, .table-card tr { display: block; width: 100%; }
+      .table-card thead { display: none; }
+      .table-card tbody tr {
+        border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px 10px;
+        margin: 0 0 10px; background: #fff;
+      }
+      .table-card td {
+        display: block; position: relative; border: 0; padding: 7px 0 7px 7.6rem;
+        text-align: left; min-height: 1.6rem;
+      }
+      .table-card td.num { text-align: left; }
+      .table-card td::before {
+        content: attr(data-label); position: absolute; left: 0; top: 7px; width: 7.1rem;
+        color: var(--muted); font-size: 12px; line-height: 1.35;
+      }
+      .table-card td[data-label=""]::before, .table-card td:not([data-label])::before { content: none; display: none; }
+      .table-card td[colspan], .table-card td[data-label=""] { display: block; padding-left: 0; }
+      .table-card .row-actions { width: 100%; flex-direction: row; flex-wrap: wrap; }
+      .table-card .row-actions button { width: auto; flex: 1 1 9rem; min-height: 40px; white-space: normal; }
+      .shots { max-width: none; }
+      .shot-thumb img, .shot-draft img { width: 56px; height: 42px; }
+      dialog { width: calc(100% - 12px); max-height: calc(100% - 12px); }
+      .dialog-body { max-height: calc(100dvh - 24px); overflow: auto; }
+      .spec-table { overflow: visible; max-height: none; }
+      .spec-table table, .spec-table thead, .spec-table tbody, .spec-table th, .spec-table td, .spec-table tr { display: block; width: 100%; }
+      .spec-table thead { display: none; }
+      .spec-table tbody tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
+      .spec-table td {
+        display: block; position: relative; border: 0; padding: 3px 0 3px 7.6rem; text-align: left;
+      }
+      .spec-table td.num { text-align: left; }
+      .spec-table td::before {
+        content: attr(data-label); position: absolute; left: 0; top: 3px; width: 7.1rem;
+        color: var(--muted); font-size: 12px;
+      }
+    }
+    @media (max-width: 640px) {
+      .app { padding-top: calc(12px + env(safe-area-inset-top)); }
+      .brand h1 { font-size: 24px; }
+      .header-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+      .header-actions .btn { width: 100%; }
+      .kpis { grid-template-columns: 1fr 1fr; }
+      .kpi { padding: 12px; }
+      .kpi strong { font-size: 20px; }
+      .layout { display: flex; flex-direction: column; }
+      .layout > .card:last-child { order: -1; }
+      .chart-wrap { height: 220px; }
+      #tradeForm .header-actions {
+        position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr;
+        background: var(--paper); padding: 8px 0 calc(4px + env(safe-area-inset-bottom));
+      }
+      #saveBtn, #cancelEdit { width: 100%; }
+      .table-card .row-actions { flex-direction: column; }
+      .table-card .row-actions button { width: 100%; flex: none; white-space: nowrap; }
+      .table-card td, .spec-table td { padding-left: 6.8rem; }
+      .table-card td::before, .spec-table td::before { width: 6.3rem; }
+      .header-actions .btn:last-child { grid-column: 1 / -1; }
     }
   </style>
 </head>
@@ -877,11 +948,11 @@
       document.getElementById("instrumentList").innerHTML = SPECS.map(s => `<option value="${s.symbol}">`).join("");
       document.getElementById("specsBody").innerHTML = SPECS.map(s => `
         <tr>
-          <td>${s.symbol}</td>
-          <td>${s.contract.toLocaleString("ru-RU")} ${s.kind === "stock" ? "акц." : ""}</td>
-          <td class="num">${s.swapMode === "percent" ? s.swapLong + "%" : s.swapLong}</td>
-          <td class="num">${s.swapMode === "percent" ? s.swapShort + "%" : s.swapShort}</td>
-          <td>${s.quote}</td>
+          <td data-label="Инструмент">${s.symbol}</td>
+          <td data-label="Контракт">${s.contract.toLocaleString("ru-RU")} ${s.kind === "stock" ? "акц." : ""}</td>
+          <td class="num" data-label="Своп long">${s.swapMode === "percent" ? s.swapLong + "%" : s.swapLong}</td>
+          <td class="num" data-label="Своп short">${s.swapMode === "percent" ? s.swapShort + "%" : s.swapShort}</td>
+          <td data-label="Валюта P/L">${s.quote}</td>
         </tr>`).join("");
     }
 
@@ -964,22 +1035,22 @@
 
       const body = document.getElementById("tradesBody");
       if (!rows.length && !pending.length) {
-        body.innerHTML = `<tr><td colspan="12" class="muted">Пока нет сделок. Внесите первую позицию справа.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="12" class="muted" data-label="">Пока нет сделок. Внесите первую позицию справа.</td></tr>`;
       } else {
         const closedHtml = rows.map(({ trade, calc, netRub, balance, index }) => `
           <tr>
-            <td>${index}</td>
-            <td>${trade.symbol}<div class="muted">${trade.openReason || "—"}</div></td>
-            <td>${trade.side}</td>
-            <td class="num">${trade.lots}</td>
-            <td>${fmt(trade.openTime)}<div class="muted">${trade.openPrice}</div>${levelsHtml(trade)}</td>
-            <td>${fmt(trade.closeTime)}<div class="muted">${trade.closePrice} · ${trade.closeReason || "—"}</div></td>
-            <td class="num">${num(calc.points, 1)}</td>
-            <td class="num">${num(calc.swapRub, 2)}</td>
-            <td class="num ${netRub >= 0 ? "pos" : "neg"}">${num(netRub, 2)}${storedManualNet(trade) == null ? "" : `<div class="muted">корректировка</div>`}</td>
-            <td class="num">${num(balance, 2)}</td>
-            <td>${shotsHtml(trade)}</td>
-            <td>
+            <td data-label="№">${index}</td>
+            <td data-label="Инструмент">${trade.symbol}<div class="muted">${trade.openReason || "—"}</div></td>
+            <td data-label="Сторона">${trade.side}</td>
+            <td class="num" data-label="Лот">${trade.lots}</td>
+            <td data-label="Открытие">${fmt(trade.openTime)}<div class="muted">${trade.openPrice}</div>${levelsHtml(trade)}</td>
+            <td data-label="Закрытие">${fmt(trade.closeTime)}<div class="muted">${trade.closePrice} · ${trade.closeReason || "—"}</div></td>
+            <td class="num" data-label="Пункты">${num(calc.points, 1)}</td>
+            <td class="num" data-label="Своп, ₽">${num(calc.swapRub, 2)}</td>
+            <td class="num ${netRub >= 0 ? "pos" : "neg"}" data-label="Результат, ₽">${num(netRub, 2)}${storedManualNet(trade) == null ? "" : `<div class="muted">корректировка</div>`}</td>
+            <td class="num" data-label="Баланс, ₽">${num(balance, 2)}</td>
+            <td data-label="Скрины">${shotsHtml(trade)}</td>
+            <td data-label="">
               <div class="row-actions">
                 <button class="btn" data-edit="${trade.id}">Изменить</button>
                 <button class="btn" data-result="${trade.id}">Редактировать результат</button>
@@ -989,18 +1060,18 @@
           </tr>`).join("");
         const openHtml = pending.map((trade, offset) => `
           <tr>
-            <td>${rows.length + offset + 1}</td>
-            <td>${trade.symbol}<div class="muted">${trade.openReason || "—"}</div></td>
-            <td>${trade.side}</td>
-            <td class="num">${trade.lots}</td>
-            <td>${fmt(trade.openTime)}<div class="muted">${trade.openPrice}</div>${levelsHtml(trade)}</td>
-            <td>Открыта<div class="muted">${trade.closeReason || "ожидает закрытия"}</div></td>
-            <td class="num">—</td>
-            <td class="num">—</td>
-            <td class="num">—</td>
-            <td class="num">—</td>
-            <td>${shotsHtml(trade)}</td>
-            <td>
+            <td data-label="№">${rows.length + offset + 1}</td>
+            <td data-label="Инструмент">${trade.symbol}<div class="muted">${trade.openReason || "—"}</div></td>
+            <td data-label="Сторона">${trade.side}</td>
+            <td class="num" data-label="Лот">${trade.lots}</td>
+            <td data-label="Открытие">${fmt(trade.openTime)}<div class="muted">${trade.openPrice}</div>${levelsHtml(trade)}</td>
+            <td data-label="Закрытие">Открыта<div class="muted">${trade.closeReason || "ожидает закрытия"}</div></td>
+            <td class="num" data-label="Пункты">—</td>
+            <td class="num" data-label="Своп, ₽">—</td>
+            <td class="num" data-label="Результат, ₽">—</td>
+            <td class="num" data-label="Баланс, ₽">—</td>
+            <td data-label="Скрины">${shotsHtml(trade)}</td>
+            <td data-label="">
               <div class="row-actions">
                 <button class="btn" data-edit="${trade.id}">Изменить</button>
                 <button class="btn danger" data-del="${trade.id}">Удалить</button>
@@ -1396,6 +1467,9 @@
     renderShotDraft();
     render();
     pullCloudState().finally(() => refreshCbr());
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
   </script>
 </body>
 </html>

@@ -70,9 +70,11 @@
     .side-toggle button.active.sell { background: #f8e4e4; border-color: var(--sell); color: var(--sell); font-weight: 700; }
     .orders {
       grid-column: 1 / -1; margin-top: 2px; padding: 12px; border-radius: 12px; background: #f7f3ea;
-      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 12px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(8.6rem, 1fr)); gap: 8px 12px;
     }
     .orders h3 { grid-column: 1 / -1; margin: 0; font-size: 14px; }
+    .orders label { min-width: 0; }
+    .orders input { width: 100%; min-width: 0; }
     .orders .sl input { border-color: #e2b4b4; }
     .orders .tp input { border-color: #b7d4c8; }
     .order-note { font-size: 12px; color: var(--muted); }

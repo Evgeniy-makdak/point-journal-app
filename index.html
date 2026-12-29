@@ -1247,7 +1247,9 @@
     }
 
     const acceptedOpenFilter = { filterOpenFrom: "", filterOpenTo: "" };
+    const acceptedCloseFilter = { filterCloseFrom: "", filterCloseTo: "" };
     let lastEditedOpenFilter = "";
+    let lastEditedCloseFilter = "";
 
     function todayDay() {
       const now = new Date();
@@ -1256,6 +1258,16 @@
 
     function isOpenFilter(id) {
       return id === "filterOpenFrom" || id === "filterOpenTo";
+    }
+
+    function isCloseFilter(id) {
+      return id === "filterCloseFrom" || id === "filterCloseTo";
+    }
+
+    function filterDayError(id, value) {
+      if (isOpenFilter(id)) return openFilterError(id, value);
+      if (isCloseFilter(id)) return closeFilterError(id, value);
+      return "";
     }
 
     function openFilterError(id, value) {
@@ -1267,11 +1279,22 @@
       return "";
     }
 
+    function closeFilterError(id, value) {
+      if (!value || !isCloseFilter(id)) return "";
+      if (id === "filterCloseTo" && acceptedCloseFilter.filterCloseFrom && value < acceptedCloseFilter.filterCloseFrom) {
+        return "Дата «Закрытие по» не может быть раньше даты «Закрытие с».";
+      }
+      if (acceptedOpenFilter.filterOpenFrom && value < acceptedOpenFilter.filterOpenFrom) {
+        return "Дата закрытия не может быть раньше даты «Открытие с».";
+      }
+      return "";
+    }
+
     function showOpenFilterErrors(notice = "") {
       const messages = [];
-      ["filterOpenFrom", "filterOpenTo"].forEach(id => {
+      ["filterOpenFrom", "filterOpenTo", "filterCloseFrom", "filterCloseTo"].forEach(id => {
         const input = document.getElementById(id);
-        const error = openFilterError(id, input.value);
+        const error = filterDayError(id, input.value);
         input.setAttribute("aria-invalid", error ? "true" : "false");
         if (error && !messages.includes(error)) messages.push(error);
       });
@@ -1287,6 +1310,9 @@
       if (id === "filterOpenFrom") {
         const to = document.getElementById("filterOpenTo").value;
         acceptedOpenFilter.filterOpenTo = openFilterError("filterOpenTo", to) ? "" : to;
+        ["filterCloseFrom", "filterCloseTo"].forEach(closeId => {
+          if (acceptedCloseFilter[closeId] && closeFilterError(closeId, acceptedCloseFilter[closeId])) acceptedCloseFilter[closeId] = "";
+        });
       }
       showOpenFilterErrors();
       render();
@@ -1296,7 +1322,10 @@
       const input = document.getElementById(id);
       const error = openFilterError(id, input.value);
       const conflict = id === "filterOpenFrom" && openFilterError("filterOpenTo", document.getElementById("filterOpenTo").value);
-      if (!error && !conflict) return;
+      if (!error && !conflict) {
+        if (id === "filterOpenFrom") dropCloseDatesBeforeOpen();
+        return;
+      }
       let notice = "";
       if (error) {
         const previous = acceptedOpenFilter[id];
@@ -1313,15 +1342,67 @@
           notice = toError + " Поле «Открытие по» очищено.";
         }
       }
+      if (id === "filterOpenFrom") dropCloseDatesBeforeOpen();
+      showOpenFilterErrors(notice || document.getElementById("historyFilterError").textContent);
+      render();
+    }
+
+    function updateCloseFilter(id) {
+      const input = document.getElementById(id);
+      lastEditedCloseFilter = id;
+      if (!closeFilterError(id, input.value)) acceptedCloseFilter[id] = input.value;
+      if (id === "filterCloseFrom") {
+        const to = document.getElementById("filterCloseTo").value;
+        acceptedCloseFilter.filterCloseTo = closeFilterError("filterCloseTo", to) ? "" : to;
+      }
+      showOpenFilterErrors();
+      render();
+    }
+
+    function settleCloseFilter(id) {
+      const input = document.getElementById(id);
+      const error = closeFilterError(id, input.value);
+      const conflict = id === "filterCloseFrom" && closeFilterError("filterCloseTo", document.getElementById("filterCloseTo").value);
+      if (!error && !conflict) return;
+      let notice = "";
+      if (error) {
+        const previous = acceptedCloseFilter[id];
+        input.value = closeFilterError(id, previous) ? "" : previous;
+        acceptedCloseFilter[id] = input.value;
+        notice = error + " Значение не применено.";
+      }
+      if (id === "filterCloseFrom") {
+        const to = document.getElementById("filterCloseTo");
+        const toError = closeFilterError("filterCloseTo", to.value);
+        if (toError) {
+          to.value = "";
+          acceptedCloseFilter.filterCloseTo = "";
+          notice = toError + " Поле «Закрытие по» очищено.";
+        }
+      }
       showOpenFilterErrors(notice);
       render();
+    }
+
+    function dropCloseDatesBeforeOpen() {
+      const openFrom = acceptedOpenFilter.filterOpenFrom;
+      if (!openFrom) return;
+      let notice = "";
+      ["filterCloseFrom", "filterCloseTo"].forEach(id => {
+        const input = document.getElementById(id);
+        if ((!input.value || input.value >= openFrom) && (!acceptedCloseFilter[id] || acceptedCloseFilter[id] >= openFrom)) return;
+        input.value = "";
+        acceptedCloseFilter[id] = "";
+        notice = "Дата закрытия не может быть раньше даты «Открытие с». Недопустимые даты закрытия очищены.";
+      });
+      if (notice) showOpenFilterErrors(notice);
     }
 
     function tradePassesHistoryFilter(trade) {
       if (historyFilterSymbols.size && !historyFilterSymbols.has(trade.symbol)) return false;
       if (!dayInRange(trade.openTime, acceptedOpenFilter.filterOpenFrom, acceptedOpenFilter.filterOpenTo)) return false;
-      const closeFrom = document.getElementById("filterCloseFrom").value;
-      const closeTo = document.getElementById("filterCloseTo").value;
+      const closeFrom = acceptedCloseFilter.filterCloseFrom;
+      const closeTo = acceptedCloseFilter.filterCloseTo;
       if (closeFrom || closeTo) {
         if (!isClosedTrade(trade)) return false;
         if (!dayInRange(trade.closeTime, closeFrom, closeTo)) return false;
@@ -1371,13 +1452,17 @@
       const today = todayDay();
       const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
       const nextBlocked = isOpenFilter(historyCalendarTarget) && monthKey >= today.slice(0, 7);
-      const prevBlocked = historyCalendarTarget === "filterOpenTo" && acceptedOpenFilter.filterOpenFrom && monthKey <= acceptedOpenFilter.filterOpenFrom.slice(0, 7);
+      const earliestClose = historyCalendarTarget === "filterCloseTo"
+        ? [acceptedOpenFilter.filterOpenFrom, acceptedCloseFilter.filterCloseFrom].filter(Boolean).sort().pop()
+        : historyCalendarTarget === "filterCloseFrom" ? acceptedOpenFilter.filterOpenFrom : "";
+      const prevBlocked = (historyCalendarTarget === "filterOpenTo" && acceptedOpenFilter.filterOpenFrom && monthKey <= acceptedOpenFilter.filterOpenFrom.slice(0, 7))
+        || (earliestClose && monthKey <= earliestClose.slice(0, 7));
       const title = first.toLocaleString("ru-RU", { month: "long", year: "numeric" });
       let cells = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(day => `<span>${day}</span>`).join("");
       for (let i = 0; i < startOffset; i++) cells += `<button type="button" disabled></button>`;
       for (let day = 1; day <= days; day++) {
         const value = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        const blocked = Boolean(openFilterError(historyCalendarTarget, value));
+        const blocked = Boolean(filterDayError(historyCalendarTarget, value));
         const classes = [value === today ? "today" : "", value === selected ? "selected" : "", blocked ? "unavailable" : ""].filter(Boolean).join(" ");
         cells += `<button type="button" data-day="${value}" class="${classes}"${value === today ? ' aria-current="date"' : ""}${blocked ? " disabled" : ""}>${day}</button>`;
       }
@@ -1394,7 +1479,11 @@
     function openHistoryCalendar(inputId, anchor) {
       if (lastEditedOpenFilter) {
         const edited = document.getElementById(lastEditedOpenFilter);
-        if (openFilterError(lastEditedOpenFilter, edited.value) || openFilterError("filterOpenTo", document.getElementById("filterOpenTo").value)) settleOpenFilter(lastEditedOpenFilter);
+        if (openFilterError(lastEditedOpenFilter, edited.value) || openFilterError("filterOpenTo", document.getElementById("filterOpenTo").value) || ["filterCloseFrom", "filterCloseTo"].some(closeId => closeFilterError(closeId, document.getElementById(closeId).value))) settleOpenFilter(lastEditedOpenFilter === "filterOpenFrom" ? lastEditedOpenFilter : "filterOpenFrom");
+      }
+      if (lastEditedCloseFilter) {
+        const edited = document.getElementById(lastEditedCloseFilter);
+        if (closeFilterError(lastEditedCloseFilter, edited.value) || closeFilterError("filterCloseTo", document.getElementById("filterCloseTo").value)) settleCloseFilter(lastEditedCloseFilter);
       }
       historyCalendarTarget = inputId;
       const current = document.getElementById(inputId).value;
@@ -1845,16 +1934,31 @@
       });
     });
     document.addEventListener("pointerdown", (e) => {
-      const id = lastEditedOpenFilter;
-      if (!id) return;
-      const input = document.getElementById(id);
-      if (input.closest("label").contains(e.target)) return;
-      const pending = openFilterError(id, input.value) || (id === "filterOpenFrom" && openFilterError("filterOpenTo", document.getElementById("filterOpenTo").value));
-      if (pending) settleOpenFilter(id);
+      const openId = lastEditedOpenFilter;
+      if (openId) {
+        const input = document.getElementById(openId);
+        if (!input.closest("label").contains(e.target)) {
+          const pending = openFilterError(openId, input.value)
+            || (openId === "filterOpenFrom" && openFilterError("filterOpenTo", document.getElementById("filterOpenTo").value))
+            || (openId === "filterOpenFrom" && ["filterCloseFrom", "filterCloseTo"].some(closeId => closeFilterError(closeId, document.getElementById(closeId).value)));
+          if (pending) settleOpenFilter(openId);
+        }
+      }
+      const closeId = lastEditedCloseFilter;
+      if (!closeId) return;
+      const closeInput = document.getElementById(closeId);
+      if (closeInput.closest("label").contains(e.target)) return;
+      const closePending = closeFilterError(closeId, closeInput.value) || (closeId === "filterCloseFrom" && closeFilterError("filterCloseTo", document.getElementById("filterCloseTo").value));
+      if (closePending) settleCloseFilter(closeId);
     });
     ["filterCloseFrom", "filterCloseTo"].forEach(id => {
-      document.getElementById(id).addEventListener("change", () => render());
-      document.getElementById(id).addEventListener("input", () => render());
+      const input = document.getElementById(id);
+      input.addEventListener("change", () => updateCloseFilter(id));
+      input.addEventListener("input", () => updateCloseFilter(id));
+      input.addEventListener("blur", () => settleCloseFilter(id));
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") settleCloseFilter(id);
+      });
     });
     document.getElementById("historyFilters").addEventListener("click", (e) => {
       const cal = e.target.closest("[data-cal]");
@@ -1868,7 +1972,10 @@
       });
       acceptedOpenFilter.filterOpenFrom = "";
       acceptedOpenFilter.filterOpenTo = "";
+      acceptedCloseFilter.filterCloseFrom = "";
+      acceptedCloseFilter.filterCloseTo = "";
       lastEditedOpenFilter = "";
+      lastEditedCloseFilter = "";
       showOpenFilterErrors();
       document.getElementById("instrumentFilterMenu").hidden = true;
       closeHistoryCalendar();
@@ -1886,13 +1993,16 @@
         }
         if (day && calendar.contains(day) && historyCalendarTarget) {
           const target = historyCalendarTarget;
-          if (openFilterError(target, day.dataset.day)) return;
+          if (filterDayError(target, day.dataset.day)) return;
           document.getElementById(target).value = day.dataset.day;
           closeHistoryCalendar();
           if (isOpenFilter(target)) {
             updateOpenFilter(target);
             settleOpenFilter(target);
-          } else render();
+          } else {
+            updateCloseFilter(target);
+            settleCloseFilter(target);
+          }
           return;
         }
         if (!calendar.contains(e.target) && !e.target.closest("[data-cal]")) closeHistoryCalendar();

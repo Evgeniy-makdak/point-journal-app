@@ -184,13 +184,13 @@
             </label>
             <div class="orders">
               <h3>Отложенные ордера</h3>
-              <label class="sl">Стоп-лосс, пункты
-                <input id="stopLoss" type="number" step="any" value="-10" />
-                <span class="order-note" id="slNote">Цена появится после цены открытия</span>
+              <label class="sl">Стоп-лосс, котировка
+                <input id="stopLoss" type="number" step="any" />
+                <span class="order-note" id="slNote">Укажите котировку</span>
               </label>
-              <label class="tp">Тейк-профит, пункты
-                <input id="takeProfit" type="number" step="any" value="10" />
-                <span class="order-note" id="tpNote">Цена появится после цены открытия</span>
+              <label class="tp">Тейк-профит, котировка
+                <input id="takeProfit" type="number" step="any" />
+                <span class="order-note" id="tpNote">Укажите котировку</span>
               </label>
             </div>
             <label class="full">Почему открыли сделку
@@ -465,38 +465,6 @@
     };
 
     const specMap = Object.fromEntries(SPECS.map(s => [s.symbol, s]));
-    const SPEC_SPREADS = {
-      "EUR/USD": ["points", 1.4], "GBP/USD": ["points", 2.1], "USD/JPY": ["points", 2.0], "USD/CHF": ["points", 2.0],
-      "USD/CAD": ["points", 2.1], "AUD/USD": ["points", 2.3], "NZD/USD": ["points", 2.5], "AUD/CAD": ["points", 2.2],
-      "AUD/NZD": ["points", 5.4], "AUD/JPY": ["points", 2.4], "GBP/NZD": ["points", 6.8], "AUD/CHF": ["points", 2.6],
-      "EUR/AUD": ["points", 4.0], "CHF/JPY": ["points", 2.5], "EUR/GBP": ["points", 2.0], "EUR/CHF": ["points", 2.1],
-      "EUR/JPY": ["points", 2.2], "EUR/NZD": ["points", 6.1], "EUR/CAD": ["points", 4.5], "EUR/NOK": ["points", 45.0],
-      "GBP/AUD": ["points", 5.4], "GBP/CAD": ["points", 4.5], "GBP/CHF": ["points", 4.0], "GBP/JPY": ["points", 4.6],
-      "USD/NOK": ["points", 43.0], "USD/ZAR": ["points", 85.0], "USD/MXN": ["points", 75.0], "USD/DKK": ["points", 20.0],
-      "EUR/DKK": ["points", 20.0], "USD/SEK": ["points", 43.0], "EUR/SEK": ["points", 45.0], "USD/CNY": ["points", 20.0],
-      "EUR/CNY": ["points", 25.0], "USD/TRY": ["points", 3000.0], "EUR/TRY": ["points", 3200.0], "USD/SGD": ["points", 5.0],
-      "USD/ILS": ["points", 7.0], "USD/RUB": ["price", 0.15], "EUR/RUB": ["price", 0.20], "CNY/RUB": ["price", 0.014],
-      "TRY/RUB": ["price", 0.25], "XAU/USD": ["points", 45.0], "XAG/USD": ["points", 90.0], "XPD/USD": ["points", 600.0],
-      "XPT/USD": ["points", 500.0], "LCO": ["points", 10.0], "SPX": ["percent", 0.10], "NDX": ["percent", 0.10],
-      "BTCUSD": ["percent", 0.06], "ETHUSD": ["percent", 0.09],
-      SBER: ["percent", 0.15], LKOH: ["percent", 0.15], ROSN: ["percent", 0.15], NVTK: ["percent", 0.15],
-      GAZP: ["percent", 0.15], GMKN: ["percent", 0.15], MOEX: ["percent", 0.15], NLMK: ["percent", 0.15],
-      MTSS: ["percent", 0.15], VTBR: ["percent", 0.15], PHOR: ["percent", 0.20], MGNT: ["percent", 0.20],
-      AFLT: ["percent", 0.20], ALRS: ["percent", 0.20], MTLR: ["percent", 0.20], TATN: ["percent", 0.20],
-      SNGS: ["percent", 0.20], CHMF: ["percent", 0.20], RUAL: ["percent", 0.20], RTKM: ["percent", 0.20],
-      AFKS: ["percent", 0.20], YDEX: ["percent", 0.20], IRAO: ["percent", 0.30], VKCO: ["percent", 0.30],
-      FLOT: ["percent", 0.30], T: ["percent", 0.30], AAPL: ["percent", 0.20], AMZN: ["percent", 0.20],
-      TSLA: ["percent", 0.20], GOOGL: ["percent", 0.20], MSFT: ["percent", 0.20], NVDA: ["percent", 0.20],
-      BAC: ["percent", 0.20], CSCO: ["percent", 0.20], PEP: ["percent", 0.20], KO: ["percent", 0.20],
-      MCD: ["percent", 0.20], HD: ["percent", 0.20], AVGO: ["percent", 0.20], ADBE: ["percent", 0.20],
-      HPE: ["percent", 0.20], CVX: ["percent", 0.20], DELL: ["percent", 0.20], INTC: ["percent", 0.20],
-      JPM: ["percent", 0.20], UNH: ["percent", 0.20], PG: ["percent", 0.20], V: ["percent", 0.20],
-      MA: ["percent", 0.20], PFE: ["percent", 0.20], XOM: ["percent", 0.20], DIS: ["percent", 0.20],
-      PYPL: ["percent", 0.20], WMT: ["percent", 0.20], NFLX: ["percent", 0.20], WFC: ["percent", 0.20],
-      MRK: ["percent", 0.20], COIN: ["percent", 0.20], MSTR: ["percent", 0.20], IBIT: ["percent", 0.20],
-      ORCL: ["percent", 0.20], AMD: ["percent", 0.20], CRM: ["percent", 0.20], WDC: ["percent", 0.20],
-      GS: ["percent", 0.20]
-    };
     let state = loadState();
     let side = "BUY";
     let editingId = null;
@@ -669,13 +637,12 @@
       return Boolean(trade && trade.closeTime && Number(trade.closePrice) > 0);
     }
 
-    const DEFAULT_REASON_TAIL = "По умолчанию sl выставлен на -10 пунктов с учётом спецификации контракта, tp на +10 пунктов с учётом спецификации контракта.";
-    const PREVIOUS_REASON_TAIL = "По умолчанию sl выставлен на -10 пунктов с учётом спецификации контракта, первый tp на +10 пунктов с учётом спецификации контракта, второй +20 пунктов (правило сейф).";
-    let autoLevels = null;
+    const PREVIOUS_REASON_TAIL = "По умолчанию sl выставлен на -10 пунктов с учётом спецификации контракта, tp на +10 пунктов с учётом спецификации контракта.";
+    const OLDER_REASON_TAIL = "По умолчанию sl выставлен на -10 пунктов с учётом спецификации контракта, первый tp на +10 пунктов с учётом спецификации контракта, второй +20 пунктов (правило сейф).";
 
     function defaultOpenReason(tradeSide) {
       const who = tradeSide === "SELL" ? "продавцов" : "покупателей";
-      return `Выход из зоны интересов ${who}. ${DEFAULT_REASON_TAIL}`;
+      return `Выход из зоны интересов ${who}.`;
     }
 
     function previousOpenReason(tradeSide) {
@@ -683,49 +650,24 @@
       return `Выход из зоны интересов ${who}. ${PREVIOUS_REASON_TAIL}`;
     }
 
+    function olderOpenReason(tradeSide) {
+      const who = tradeSide === "SELL" ? "продавцов" : "покупателей";
+      return `Выход из зоны интересов ${who}. ${OLDER_REASON_TAIL}`;
+    }
+
     function isDefaultOpenReason(text) {
       const value = String(text || "").trim();
-      return !value || value === defaultOpenReason("BUY") || value === defaultOpenReason("SELL") || value === previousOpenReason("BUY") || value === previousOpenReason("SELL");
+      return !value || value === defaultOpenReason("BUY") || value === defaultOpenReason("SELL") || value === previousOpenReason("BUY") || value === previousOpenReason("SELL") || value === olderOpenReason("BUY") || value === olderOpenReason("SELL");
     }
 
     function formatPrice(value, spec) {
       return Number(value).toFixed(spec.digits);
     }
 
-    function defaultPointLevels(tradeSide) {
-      const dir = tradeSide === "SELL" ? -1 : 1;
-      return { stopLoss: String(-10 * dir), takeProfit: String(10 * dir) };
-    }
-
-    function spreadPrice(spec, openPrice) {
-      const item = spec && SPEC_SPREADS[spec.symbol];
-      if (!item) return 0;
-      const [mode, value] = item;
-      if (mode === "price") return value;
-      if (mode === "percent") return Number(openPrice) * value / 100;
-      return value * spec.point;
-    }
-
-    function priceFromPoints(openPrice, points, spec) {
-      const open = Number(openPrice);
-      const offset = Number(points);
-      if (!spec || !(open > 0) || points === "" || points == null || !Number.isFinite(offset) || offset === 0) return null;
-      const sign = offset < 0 ? -1 : 1;
-      const distance = Math.abs(offset) * spec.point + spreadPrice(spec, open);
-      const price = Number(formatPrice(open + sign * distance, spec));
+    function quoteLevel(value) {
+      if (value === "" || value == null) return null;
+      const price = Number(value);
       return price > 0 ? price : null;
-    }
-
-    function pointsFromPrice(openPrice, price, spec) {
-      const open = Number(openPrice);
-      const level = Number(price);
-      if (!spec || !(open > 0) || !(level > 0)) return "";
-      const delta = level - open;
-      if (delta === 0) return "0";
-      const sign = delta < 0 ? -1 : 1;
-      const points = sign * (Math.abs(delta) - spreadPrice(spec, open)) / spec.point;
-      const rounded = Math.round(points * 10) / 10;
-      return String(rounded);
     }
 
     function storedTakeProfit(trade) {
@@ -734,37 +676,22 @@
       return null;
     }
 
-    function levelNote(points) {
-      if (points === "" || points == null) return "Цена появится после цены открытия";
+    function levelNote(value) {
+      if (value === "" || value == null) return "Укажите котировку";
       const spec = findSpec(document.getElementById("instrument").value);
-      const open = document.getElementById("openPrice").value;
-      const price = priceFromPoints(open, points, spec);
-      if (price == null) return "Укажите инструмент и цену открытия";
-      return formatPrice(price, spec);
+      const open = Number(document.getElementById("openPrice").value);
+      const level = Number(value);
+      if (!(level > 0)) return "Укажите котировку больше нуля";
+      if (!spec || !(open > 0)) return "Укажите инструмент и цену открытия";
+      const delta = level - open;
+      if (delta === 0) return "Совпадает с ценой открытия";
+      const sign = delta > 0 ? "+" : "−";
+      return `${sign}${formatPrice(Math.abs(delta), spec)} от открытия`;
     }
 
     function updateLevelNotes() {
       document.getElementById("slNote").textContent = levelNote(document.getElementById("stopLoss").value);
       document.getElementById("tpNote").textContent = levelNote(document.getElementById("takeProfit").value);
-    }
-
-    function syncDefaultLevels() {
-      if (editingId) {
-        updateLevelNotes();
-        return;
-      }
-      const next = defaultPointLevels(side);
-      const fields = {
-        stopLoss: document.getElementById("stopLoss"),
-        takeProfit: document.getElementById("takeProfit")
-      };
-      Object.keys(fields).forEach(key => {
-        const current = fields[key].value;
-        const previous = autoLevels ? autoLevels[key] : "";
-        if (!current || current === previous) fields[key].value = next[key];
-      });
-      autoLevels = next;
-      updateLevelNotes();
     }
 
     function levelsHtml(trade) {
@@ -1055,9 +982,8 @@
       document.getElementById("cancelEdit").hidden = true;
       document.getElementById("tradeForm").reset();
       document.getElementById("lots").value = "0.01";
-      autoLevels = null;
-      document.getElementById("stopLoss").value = "-10";
-      document.getElementById("takeProfit").value = "10";
+      document.getElementById("stopLoss").value = "";
+      document.getElementById("takeProfit").value = "";
       setSide("BUY");
       document.getElementById("openReason").value = defaultOpenReason("BUY");
       document.getElementById("formError").textContent = "";
@@ -1072,7 +998,7 @@
       if (isDefaultOpenReason(document.getElementById("openReason").value)) {
         document.getElementById("openReason").value = defaultOpenReason(next);
       }
-      syncDefaultLevels();
+      updateLevelNotes();
       updatePreview();
     }
 
@@ -1112,8 +1038,7 @@
     ["instrument","lots","fxRate","openPrice","closePrice","openTime","closeTime","stopLoss","takeProfit"].forEach(id => {
       document.getElementById(id).addEventListener("input", () => {
         if (id === "instrument") syncFxField();
-        if (id === "instrument" || id === "openPrice") syncDefaultLevels();
-        else if (id === "stopLoss" || id === "takeProfit") updateLevelNotes();
+        if (id === "instrument" || id === "openPrice" || id === "stopLoss" || id === "takeProfit") updateLevelNotes();
         updatePreview();
       });
     });
@@ -1136,12 +1061,12 @@
           openReason: draft.openReason,
           closeReason: draft.closeReason,
           fxRate: spec.quote === "RUB" ? 1 : Number(draft.fxRate || state.rates[spec.quote]),
-          stopLoss: priceFromPoints(draft.openPrice, draft.stopLoss, spec),
-          takeProfit: priceFromPoints(draft.openPrice, draft.takeProfit, spec)
+          stopLoss: quoteLevel(draft.stopLoss),
+          takeProfit: quoteLevel(draft.takeProfit)
         };
         trade.takeProfit1 = trade.takeProfit;
         if ((draft.stopLoss !== "" && trade.stopLoss == null) || (draft.takeProfit !== "" && trade.takeProfit == null)) {
-          throw new Error("Проверьте пункты стоп-лосса и тейк-профита.");
+          throw new Error("Проверьте котировки стоп-лосса и тейк-профита.");
         }
         if (!(trade.lots > 0) || !(trade.openPrice > 0) || !trade.openTime) throw new Error("Проверьте цены, объём и время открытия.");
         if ((draft.closePrice && !draft.closeTime) || (!draft.closePrice && draft.closeTime)) {
@@ -1212,10 +1137,8 @@
         document.getElementById("openReason").value = trade.openReason || "";
         document.getElementById("closeReason").value = trade.closeReason || "";
         document.getElementById("fxRate").value = trade.fxRate;
-        const editSpec = findSpec(trade.symbol);
-        document.getElementById("stopLoss").value = pointsFromPrice(trade.openPrice, trade.stopLoss, editSpec);
-        document.getElementById("takeProfit").value = pointsFromPrice(trade.openPrice, storedTakeProfit(trade), editSpec);
-        autoLevels = null;
+        document.getElementById("stopLoss").value = Number(trade.stopLoss) > 0 ? trade.stopLoss : "";
+        document.getElementById("takeProfit").value = storedTakeProfit(trade) ?? "";
         setSide(trade.side);
         syncFxField();
         updateLevelNotes();
@@ -1345,7 +1268,7 @@
 
     fillInstruments();
     document.getElementById("openReason").value = defaultOpenReason(side);
-    syncDefaultLevels();
+    updateLevelNotes();
     render();
     pullCloudState().finally(() => refreshCbr());
   </script>

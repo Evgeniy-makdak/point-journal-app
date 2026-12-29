@@ -56,6 +56,7 @@
     .kpi { padding: 14px 16px; }
     .kpi span { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
     .kpi strong { display: block; margin-top: 6px; font-size: 24px; letter-spacing: -0.03em; }
+    .kpi-pct, .result-pct { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; letter-spacing: 0; }
     .layout { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
     .card { padding: 16px; }
     .card h2 { margin: 0 0 12px; font-size: 18px; }
@@ -228,7 +229,7 @@
 
     <section class="kpis">
       <div class="kpi"><span>Начальный депозит</span><strong id="kpiDeposit">—</strong></div>
-      <div class="kpi"><span>Текущий баланс</span><strong id="kpiBalance">—</strong></div>
+      <div class="kpi"><span>Текущий баланс</span><strong id="kpiBalance">—</strong><div class="kpi-pct" id="kpiBalancePct">—</div></div>
       <div class="kpi"><span>Результат всех сделок</span><strong id="kpiPnl">—</strong></div>
       <div class="kpi"><span>Сделок / прибыльных</span><strong id="kpiCount">—</strong></div>
     </section>
@@ -731,6 +732,12 @@
     function money(n) {
       return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " ₽";
     }
+
+    function pctOfDeposit(amount, deposit) {
+      if (!(deposit > 0)) return "—";
+      const pct = amount / deposit * 100;
+      return `${pct > 0 ? "+" : ""}${num(pct, 2)} %`;
+    }
     function num(n, d = 2) {
       return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
     }
@@ -1040,6 +1047,9 @@
       const pending = openTrades();
       document.getElementById("kpiDeposit").textContent = money(deposit);
       document.getElementById("kpiBalance").textContent = money(balance);
+      const balancePct = document.getElementById("kpiBalancePct");
+      balancePct.textContent = pctOfDeposit(pnl, deposit);
+      balancePct.className = "kpi-pct" + (pnl > 0 ? " pos" : pnl < 0 ? " neg" : "");
       const pnlEl = document.getElementById("kpiPnl");
       pnlEl.textContent = money(pnl);
       pnlEl.className = pnl > 0 ? "pos" : pnl < 0 ? "neg" : "";
@@ -1059,7 +1069,7 @@
             <td data-label="Закрытие">${fmt(trade.closeTime)}<div class="muted">${trade.closePrice} · ${trade.closeReason || "—"}</div></td>
             <td class="num" data-label="Пункты">${num(calc.points, 1)}</td>
             <td class="num" data-label="Своп, ₽">${num(calc.swapRub, 2)}</td>
-            <td class="num ${netRub >= 0 ? "pos" : "neg"}" data-label="Результат, ₽">${num(netRub, 2)}${storedManualNet(trade) == null ? "" : `<div class="muted">корректировка</div>`}</td>
+            <td class="num ${netRub >= 0 ? "pos" : "neg"}" data-label="Результат, ₽">${num(netRub, 2)}<div class="result-pct">${pctOfDeposit(netRub, deposit)}</div>${storedManualNet(trade) == null ? "" : `<div class="muted">корректировка</div>`}</td>
             <td class="num" data-label="Баланс, ₽">${num(balance, 2)}</td>
             <td data-label="Скрины">${shotsHtml(trade)}</td>
             <td data-label="">

@@ -198,6 +198,8 @@
         background: var(--paper); padding: 8px 0 calc(4px + env(safe-area-inset-bottom));
       }
       #saveBtn, #cancelEdit { width: 100%; }
+      #confirmDialog .header-actions { grid-template-columns: 1fr; }
+      #confirmDialog .header-actions .btn { width: 100%; grid-column: auto; }
       .table-card .row-actions { flex-direction: column; }
       .table-card .row-actions button { width: 100%; flex: none; white-space: nowrap; }
       .table-card td, .spec-table td { padding-left: 6.8rem; }
@@ -408,6 +410,16 @@
   <dialog id="shotDialog" class="shot-dialog">
     <button class="shot-close" type="button" id="closeShot" aria-label="Закрыть">×</button>
     <img id="shotFull" alt="Скриншот сделки" />
+  </dialog>
+
+  <dialog id="confirmDialog">
+    <div class="dialog-body">
+      <h2 id="confirmTitle">Подтвердите изменение выбранной записи</h2>
+      <div class="header-actions" style="margin-top: 14px;">
+        <button class="btn primary" type="button" id="confirmOk">ОК</button>
+        <button class="btn" type="button" id="confirmCancel">Отменить</button>
+      </div>
+    </div>
   </dialog>
 
   <dialog id="specsDialog">
@@ -1206,52 +1218,107 @@
       });
     });
 
-    document.getElementById("tradeForm").addEventListener("submit", (e) => {
-      e.preventDefault();
+    let pendingConfirm = null;
+    let pendingTrade = null;
+
+    function buildTradeFromForm() {
       const draft = currentDraft();
       const spec = findSpec(draft.symbol);
+      if (!spec) throw new Error("Выберите инструмент из спецификации POINT.");
+      const trade = {
+        id: editingId || ("t-" + Date.now()),
+        symbol: spec.symbol,
+        side,
+        lots: Number(draft.lots),
+        openPrice: Number(draft.openPrice),
+        closePrice: draft.closePrice === "" ? null : Number(draft.closePrice),
+        openTime: draft.openTime,
+        closeTime: draft.closeTime || "",
+        openReason: draft.openReason,
+        closeReason: draft.closeReason,
+        fxRate: spec.quote === "RUB" ? 1 : Number(draft.fxRate || state.rates[spec.quote]),
+        stopLoss: quoteLevel(draft.stopLoss),
+        takeProfit: quoteLevel(draft.takeProfit),
+        screenshots: draftScreenshots.slice()
+      };
+      trade.takeProfit1 = trade.takeProfit;
+      if ((draft.stopLoss !== "" && trade.stopLoss == null) || (draft.takeProfit !== "" && trade.takeProfit == null)) {
+        throw new Error("Проверьте котировки стоп-лосса и тейк-профита.");
+      }
+      if (!(trade.lots > 0) || !(trade.openPrice > 0) || !trade.openTime) throw new Error("Проверьте цены, объём и время открытия.");
+      if ((draft.closePrice && !draft.closeTime) || (!draft.closePrice && draft.closeTime)) {
+        throw new Error("Для закрытия укажите и цену, и время закрытия.");
+      }
+      const previous = editingId ? state.trades.find(t => t.id === editingId) : null;
+      if (previous && Number(previous.takeProfit2) > 0) trade.takeProfit2 = previous.takeProfit2;
+      const previousManual = storedManualNet(previous);
+      if (isClosedTrade(trade)) {
+        if (previousManual != null) trade.manualNetRub = previousManual;
+        calcTrade(trade);
+      }
+      return trade;
+    }
+
+    function commitTrade(trade) {
+      if (editingId) state.trades = state.trades.map(t => t.id === editingId ? trade : t);
+      else state.trades.push(trade);
+      saveState();
+      resetForm();
+      render();
+    }
+
+    function openTradeConfirm(action, tradeId) {
+      pendingConfirm = { action, tradeId };
+      document.getElementById("confirmTitle").textContent = action === "delete"
+        ? "Подтвердите удаление выбранной записи"
+        : "Подтвердите изменение выбранной записи";
+      document.getElementById("confirmDialog").showModal();
+    }
+
+    function closeTradeConfirm() {
+      pendingConfirm = null;
+      pendingTrade = null;
+      document.getElementById("confirmDialog").close();
+    }
+
+    document.getElementById("tradeForm").addEventListener("submit", (e) => {
+      e.preventDefault();
       try {
-        if (!spec) throw new Error("Выберите инструмент из спецификации POINT.");
-        const trade = {
-          id: editingId || ("t-" + Date.now()),
-          symbol: spec.symbol,
-          side,
-          lots: Number(draft.lots),
-          openPrice: Number(draft.openPrice),
-          closePrice: draft.closePrice === "" ? null : Number(draft.closePrice),
-          openTime: draft.openTime,
-          closeTime: draft.closeTime || "",
-          openReason: draft.openReason,
-          closeReason: draft.closeReason,
-          fxRate: spec.quote === "RUB" ? 1 : Number(draft.fxRate || state.rates[spec.quote]),
-          stopLoss: quoteLevel(draft.stopLoss),
-          takeProfit: quoteLevel(draft.takeProfit),
-          screenshots: draftScreenshots.slice()
-        };
-        trade.takeProfit1 = trade.takeProfit;
-        if ((draft.stopLoss !== "" && trade.stopLoss == null) || (draft.takeProfit !== "" && trade.takeProfit == null)) {
-          throw new Error("Проверьте котировки стоп-лосса и тейк-профита.");
+        const trade = buildTradeFromForm();
+        if (editingId) {
+          pendingTrade = trade;
+          openTradeConfirm("edit", editingId);
+          return;
         }
-        if (!(trade.lots > 0) || !(trade.openPrice > 0) || !trade.openTime) throw new Error("Проверьте цены, объём и время открытия.");
-        if ((draft.closePrice && !draft.closeTime) || (!draft.closePrice && draft.closeTime)) {
-          throw new Error("Для закрытия укажите и цену, и время закрытия.");
-        }
-        const previous = editingId ? state.trades.find(t => t.id === editingId) : null;
-        if (previous && Number(previous.takeProfit2) > 0) trade.takeProfit2 = previous.takeProfit2;
-        const previousManual = storedManualNet(previous);
-        if (isClosedTrade(trade)) {
-          if (previousManual != null) trade.manualNetRub = previousManual;
-          calcTrade(trade);
-        }
-        if (editingId) state.trades = state.trades.map(t => t.id === editingId ? trade : t);
-        else state.trades.push(trade);
-        saveState();
-        resetForm();
-        render();
+        commitTrade(trade);
       } catch (err) {
         document.getElementById("formError").textContent = err.message;
       }
     });
+
+    document.getElementById("confirmCancel").onclick = closeTradeConfirm;
+    document.getElementById("confirmDialog").addEventListener("cancel", (e) => {
+      e.preventDefault();
+      closeTradeConfirm();
+    });
+    document.getElementById("confirmOk").onclick = () => {
+      const pending = pendingConfirm;
+      const trade = pendingTrade;
+      closeTradeConfirm();
+      if (!pending) return;
+      try {
+        if (pending.action === "delete") {
+          state.trades = state.trades.filter(t => t.id !== pending.tradeId);
+          saveState();
+          if (editingId === pending.tradeId) resetForm();
+          render();
+          return;
+        }
+        if (pending.action === "edit" && trade) commitTrade(trade);
+      } catch (err) {
+        document.getElementById("formError").textContent = err.message;
+      }
+    };
 
     function openResultDialog(tradeId) {
       const trade = state.trades.find(t => t.id === tradeId);
@@ -1340,12 +1407,7 @@
         updatePreview();
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
-      if (del && confirm("Удалить эту сделку?")) {
-        state.trades = state.trades.filter(t => t.id !== del.dataset.del);
-        saveState();
-        if (editingId === del.dataset.del) resetForm();
-        render();
-      }
+      if (del) openTradeConfirm("delete", del.dataset.del);
     });
 
     function cloudFormValues() {

@@ -99,6 +99,24 @@
     .muted { color: var(--muted); }
     .row-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 10.4rem; max-width: 100%; }
     .row-actions button { padding: 4px 10px; font-size: 12px; width: 100%; text-align: center; white-space: nowrap; }
+    .shots-field { display: flex; flex-direction: column; gap: 8px; }
+    .shot-draft, .shots { display: flex; flex-wrap: wrap; gap: 6px; }
+    .shots { max-width: 5.6rem; }
+    .shot-thumb, .shot-draft button.shot-open {
+      border: 1px solid var(--line); padding: 0; background: #fff; border-radius: 6px; cursor: pointer; overflow: hidden;
+    }
+    .shot-thumb img, .shot-draft img { display: block; width: 36px; height: 28px; object-fit: cover; }
+    .shot-draft .shot-item { position: relative; }
+    .shot-draft .shot-remove {
+      position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 999px;
+      border: 1px solid var(--line); background: #fff; color: var(--sell); font-size: 12px; line-height: 16px; padding: 0; cursor: pointer;
+    }
+    .shot-dialog { position: relative; width: min(1100px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 28px 16px 16px; }
+    .shot-dialog img { display: block; max-width: 100%; max-height: calc(100vh - 88px); margin: 0 auto; }
+    .shot-close {
+      position: absolute; top: 8px; right: 10px; width: 32px; height: 32px; border: 1px solid var(--line);
+      border-radius: 999px; background: #fff; font-size: 20px; line-height: 28px; cursor: pointer;
+    }
     dialog {
       border: 1px solid var(--line); border-radius: 16px; padding: 0; width: min(760px, calc(100% - 24px));
       background: var(--paper);
@@ -196,6 +214,12 @@
             <label class="full">Почему закрыли сделку
               <textarea id="closeReason" placeholder="Кратко: TP, SL, правило выхода"></textarea>
             </label>
+            <div class="full shots-field">
+              <label>Скриншоты
+                <input id="shotInput" type="file" accept="image/*" multiple />
+              </label>
+              <div class="shot-draft" id="shotDraft"></div>
+            </div>
           </div>
           <div class="preview" id="preview">
             <div><span>Пункты</span><strong>—</strong></div>
@@ -228,6 +252,7 @@
             <th class="num">Своп, ₽</th>
             <th class="num">Результат, ₽</th>
             <th class="num">Баланс, ₽</th>
+            <th>Скрины</th>
             <th></th>
           </tr>
         </thead>
@@ -307,6 +332,11 @@
         <button class="btn" type="button" id="closeResult">Отмена</button>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="shotDialog" class="shot-dialog">
+    <button class="shot-close" type="button" id="closeShot" aria-label="Закрыть">×</button>
+    <img id="shotFull" alt="Скриншот сделки" />
   </dialog>
 
   <dialog id="specsDialog">
@@ -516,7 +546,11 @@
 
     function saveState() {
       state.updatedAt = new Date().toISOString();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        throw new Error("Недостаточно места в браузере для скриншотов. Удалите лишние изображения и сохраните снова.");
+      }
       queueCloudSave();
     }
 
@@ -667,6 +701,77 @@
       if (Number(trade.takeProfit) > 0) return trade.takeProfit;
       if (Number(trade.takeProfit1) > 0) return trade.takeProfit1;
       return null;
+    }
+
+    const SHOT_LIMIT = 8;
+    let draftScreenshots = [];
+
+    function tradeScreenshots(trade) {
+      return Array.isArray(trade && trade.screenshots)
+        ? trade.screenshots.filter(src => typeof src === "string" && src.startsWith("data:image/"))
+        : [];
+    }
+
+    function shotsHtml(trade) {
+      const shots = tradeScreenshots(trade);
+      if (!shots.length) return "—";
+      return `<div class="shots">${shots.map((src, index) => `<button type="button" class="shot-thumb" data-shot="${trade.id}" data-shot-index="${index}"><img src="${src}" alt="Скриншот ${index + 1}"></button>`).join("")}</div>`;
+    }
+
+    function renderShotDraft() {
+      const box = document.getElementById("shotDraft");
+      box.innerHTML = draftScreenshots.map((src, index) => `
+        <div class="shot-item">
+          <button type="button" class="shot-open" data-draft-shot="${index}"><img src="${src}" alt="Скриншот ${index + 1}"></button>
+          <button type="button" class="shot-remove" data-remove-shot="${index}" aria-label="Убрать скриншот">×</button>
+        </div>`).join("");
+    }
+
+    function compressShot(file) {
+      return new Promise((resolve, reject) => {
+        if (!file || !String(file.type || "").startsWith("image/")) {
+          reject(new Error("Можно прикрепить только изображение."));
+          return;
+        }
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 1400;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL("image/jpeg", 0.74));
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("Не удалось прочитать изображение."));
+        };
+        img.src = url;
+      });
+    }
+
+    async function addShotFiles(fileList) {
+      const files = [...(fileList || [])];
+      if (!files.length) return;
+      if (draftScreenshots.length + files.length > SHOT_LIMIT) {
+        throw new Error("К одной сделке можно прикрепить не больше 8 скриншотов.");
+      }
+      for (const file of files) draftScreenshots.push(await compressShot(file));
+      renderShotDraft();
+    }
+
+    function openShot(src) {
+      if (!src) return;
+      document.getElementById("shotFull").src = src;
+      document.getElementById("shotDialog").showModal();
+    }
+
+    function closeShot() {
+      document.getElementById("shotDialog").close();
+      document.getElementById("shotFull").removeAttribute("src");
     }
 
     function levelsHtml(trade) {
@@ -859,7 +964,7 @@
 
       const body = document.getElementById("tradesBody");
       if (!rows.length && !pending.length) {
-        body.innerHTML = `<tr><td colspan="11" class="muted">Пока нет сделок. Внесите первую позицию справа.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="12" class="muted">Пока нет сделок. Внесите первую позицию справа.</td></tr>`;
       } else {
         const closedHtml = rows.map(({ trade, calc, netRub, balance, index }) => `
           <tr>
@@ -873,6 +978,7 @@
             <td class="num">${num(calc.swapRub, 2)}</td>
             <td class="num ${netRub >= 0 ? "pos" : "neg"}">${num(netRub, 2)}${storedManualNet(trade) == null ? "" : `<div class="muted">корректировка</div>`}</td>
             <td class="num">${num(balance, 2)}</td>
+            <td>${shotsHtml(trade)}</td>
             <td>
               <div class="row-actions">
                 <button class="btn" data-edit="${trade.id}">Изменить</button>
@@ -893,6 +999,7 @@
             <td class="num">—</td>
             <td class="num">—</td>
             <td class="num">—</td>
+            <td>${shotsHtml(trade)}</td>
             <td>
               <div class="row-actions">
                 <button class="btn" data-edit="${trade.id}">Изменить</button>
@@ -968,6 +1075,9 @@
       document.getElementById("lots").value = "0.01";
       document.getElementById("stopLoss").value = "";
       document.getElementById("takeProfit").value = "";
+      document.getElementById("shotInput").value = "";
+      draftScreenshots = [];
+      renderShotDraft();
       setSide("BUY");
       document.getElementById("openReason").value = defaultOpenReason("BUY");
       document.getElementById("formError").textContent = "";
@@ -1044,7 +1154,8 @@
           closeReason: draft.closeReason,
           fxRate: spec.quote === "RUB" ? 1 : Number(draft.fxRate || state.rates[spec.quote]),
           stopLoss: quoteLevel(draft.stopLoss),
-          takeProfit: quoteLevel(draft.takeProfit)
+          takeProfit: quoteLevel(draft.takeProfit),
+          screenshots: draftScreenshots.slice()
         };
         trade.takeProfit1 = trade.takeProfit;
         if ((draft.stopLoss !== "" && trade.stopLoss == null) || (draft.takeProfit !== "" && trade.takeProfit == null)) {
@@ -1091,11 +1202,41 @@
       document.getElementById("resultDialog").close();
     }
 
+    document.getElementById("shotInput").addEventListener("change", async (e) => {
+      try {
+        await addShotFiles(e.target.files);
+        document.getElementById("formError").textContent = "";
+      } catch (err) {
+        document.getElementById("formError").textContent = err.message;
+      }
+      e.target.value = "";
+    });
+    document.getElementById("shotDraft").addEventListener("click", (e) => {
+      const remove = e.target.closest("[data-remove-shot]");
+      const open = e.target.closest("[data-draft-shot]");
+      if (remove) {
+        draftScreenshots.splice(Number(remove.dataset.removeShot), 1);
+        renderShotDraft();
+        return;
+      }
+      if (open) openShot(draftScreenshots[Number(open.dataset.draftShot)]);
+    });
+    document.getElementById("closeShot").onclick = closeShot;
+    document.getElementById("shotDialog").addEventListener("click", (e) => {
+      if (e.target.id === "shotDialog") closeShot();
+    });
+
     document.getElementById("cancelEdit").onclick = resetForm;
     document.getElementById("tradesBody").addEventListener("click", (e) => {
+      const shot = e.target.closest("[data-shot]");
       const edit = e.target.closest("[data-edit]");
       const resultBtn = e.target.closest("[data-result]");
       const del = e.target.closest("[data-del]");
+      if (shot) {
+        const trade = state.trades.find(t => t.id === shot.dataset.shot);
+        openShot(tradeScreenshots(trade)[Number(shot.dataset.shotIndex)]);
+        return;
+      }
       if (resultBtn) {
         try {
           openResultDialog(resultBtn.dataset.result);
@@ -1121,6 +1262,8 @@
         document.getElementById("fxRate").value = trade.fxRate;
         document.getElementById("stopLoss").value = Number(trade.stopLoss) > 0 ? trade.stopLoss : "";
         document.getElementById("takeProfit").value = storedTakeProfit(trade) ?? "";
+        draftScreenshots = tradeScreenshots(trade).slice();
+        renderShotDraft();
         setSide(trade.side);
         syncFxField();
         updatePreview();
@@ -1250,6 +1393,7 @@
     fillInstruments();
     document.getElementById("openReason").value = defaultOpenReason(side);
     syncQuoteSteps();
+    renderShotDraft();
     render();
     pullCloudState().finally(() => refreshCbr());
   </script>

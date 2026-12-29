@@ -170,13 +170,13 @@
               <input id="fxRate" type="number" min="0" step="any" />
             </label>
             <label>Цена открытия
-              <input id="openPrice" type="number" step="any" required />
+              <input id="openPrice" type="number" step="0.00001" required />
             </label>
             <label>Время открытия
               <input id="openTime" type="datetime-local" step="1" required />
             </label>
             <label>Цена закрытия
-              <input id="closePrice" type="number" step="any" />
+              <input id="closePrice" type="number" step="0.00001" />
             </label>
             <label>Время закрытия
               <input id="closeTime" type="datetime-local" step="1" />
@@ -184,10 +184,10 @@
             <div class="orders">
               <h3>Отложенные ордера</h3>
               <label class="sl">Стоп-лосс
-                <input id="stopLoss" type="number" step="any" />
+                <input id="stopLoss" type="number" step="0.00001" />
               </label>
               <label class="tp">Тейк-профит
-                <input id="takeProfit" type="number" step="any" />
+                <input id="takeProfit" type="number" step="0.00001" />
               </label>
             </div>
             <label class="full">Почему открыли сделку
@@ -819,9 +819,18 @@
       }
     }
 
+    function syncQuoteSteps() {
+      const spec = findSpec(document.getElementById("instrument").value);
+      const step = spec ? (10 ** -spec.digits).toFixed(spec.digits) : "0.00001";
+      ["openPrice", "closePrice", "stopLoss", "takeProfit"].forEach(id => {
+        document.getElementById(id).step = step;
+      });
+    }
+
     function syncFxField() {
       const spec = findSpec(document.getElementById("instrument").value);
       const fx = document.getElementById("fxRate");
+      syncQuoteSteps();
       if (!spec) return;
       if (spec.quote === "RUB") {
         fx.value = "1";
@@ -962,6 +971,7 @@
       setSide("BUY");
       document.getElementById("openReason").value = defaultOpenReason("BUY");
       document.getElementById("formError").textContent = "";
+      syncQuoteSteps();
       updatePreview();
     }
 
@@ -1239,6 +1249,7 @@
 
     fillInstruments();
     document.getElementById("openReason").value = defaultOpenReason(side);
+    syncQuoteSteps();
     render();
     pullCloudState().finally(() => refreshCbr());
   </script>

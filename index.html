@@ -465,6 +465,38 @@
     };
 
     const specMap = Object.fromEntries(SPECS.map(s => [s.symbol, s]));
+    const SPEC_SPREADS = {
+      "EUR/USD": ["points", 1.4], "GBP/USD": ["points", 2.1], "USD/JPY": ["points", 2.0], "USD/CHF": ["points", 2.0],
+      "USD/CAD": ["points", 2.1], "AUD/USD": ["points", 2.3], "NZD/USD": ["points", 2.5], "AUD/CAD": ["points", 2.2],
+      "AUD/NZD": ["points", 5.4], "AUD/JPY": ["points", 2.4], "GBP/NZD": ["points", 6.8], "AUD/CHF": ["points", 2.6],
+      "EUR/AUD": ["points", 4.0], "CHF/JPY": ["points", 2.5], "EUR/GBP": ["points", 2.0], "EUR/CHF": ["points", 2.1],
+      "EUR/JPY": ["points", 2.2], "EUR/NZD": ["points", 6.1], "EUR/CAD": ["points", 4.5], "EUR/NOK": ["points", 45.0],
+      "GBP/AUD": ["points", 5.4], "GBP/CAD": ["points", 4.5], "GBP/CHF": ["points", 4.0], "GBP/JPY": ["points", 4.6],
+      "USD/NOK": ["points", 43.0], "USD/ZAR": ["points", 85.0], "USD/MXN": ["points", 75.0], "USD/DKK": ["points", 20.0],
+      "EUR/DKK": ["points", 20.0], "USD/SEK": ["points", 43.0], "EUR/SEK": ["points", 45.0], "USD/CNY": ["points", 20.0],
+      "EUR/CNY": ["points", 25.0], "USD/TRY": ["points", 3000.0], "EUR/TRY": ["points", 3200.0], "USD/SGD": ["points", 5.0],
+      "USD/ILS": ["points", 7.0], "USD/RUB": ["price", 0.15], "EUR/RUB": ["price", 0.20], "CNY/RUB": ["price", 0.014],
+      "TRY/RUB": ["price", 0.25], "XAU/USD": ["points", 45.0], "XAG/USD": ["points", 90.0], "XPD/USD": ["points", 600.0],
+      "XPT/USD": ["points", 500.0], "LCO": ["points", 10.0], "SPX": ["percent", 0.10], "NDX": ["percent", 0.10],
+      "BTCUSD": ["percent", 0.06], "ETHUSD": ["percent", 0.09],
+      SBER: ["percent", 0.15], LKOH: ["percent", 0.15], ROSN: ["percent", 0.15], NVTK: ["percent", 0.15],
+      GAZP: ["percent", 0.15], GMKN: ["percent", 0.15], MOEX: ["percent", 0.15], NLMK: ["percent", 0.15],
+      MTSS: ["percent", 0.15], VTBR: ["percent", 0.15], PHOR: ["percent", 0.20], MGNT: ["percent", 0.20],
+      AFLT: ["percent", 0.20], ALRS: ["percent", 0.20], MTLR: ["percent", 0.20], TATN: ["percent", 0.20],
+      SNGS: ["percent", 0.20], CHMF: ["percent", 0.20], RUAL: ["percent", 0.20], RTKM: ["percent", 0.20],
+      AFKS: ["percent", 0.20], YDEX: ["percent", 0.20], IRAO: ["percent", 0.30], VKCO: ["percent", 0.30],
+      FLOT: ["percent", 0.30], T: ["percent", 0.30], AAPL: ["percent", 0.20], AMZN: ["percent", 0.20],
+      TSLA: ["percent", 0.20], GOOGL: ["percent", 0.20], MSFT: ["percent", 0.20], NVDA: ["percent", 0.20],
+      BAC: ["percent", 0.20], CSCO: ["percent", 0.20], PEP: ["percent", 0.20], KO: ["percent", 0.20],
+      MCD: ["percent", 0.20], HD: ["percent", 0.20], AVGO: ["percent", 0.20], ADBE: ["percent", 0.20],
+      HPE: ["percent", 0.20], CVX: ["percent", 0.20], DELL: ["percent", 0.20], INTC: ["percent", 0.20],
+      JPM: ["percent", 0.20], UNH: ["percent", 0.20], PG: ["percent", 0.20], V: ["percent", 0.20],
+      MA: ["percent", 0.20], PFE: ["percent", 0.20], XOM: ["percent", 0.20], DIS: ["percent", 0.20],
+      PYPL: ["percent", 0.20], WMT: ["percent", 0.20], NFLX: ["percent", 0.20], WFC: ["percent", 0.20],
+      MRK: ["percent", 0.20], COIN: ["percent", 0.20], MSTR: ["percent", 0.20], IBIT: ["percent", 0.20],
+      ORCL: ["percent", 0.20], AMD: ["percent", 0.20], CRM: ["percent", 0.20], WDC: ["percent", 0.20],
+      GS: ["percent", 0.20]
+    };
     let state = loadState();
     let side = "BUY";
     let editingId = null;
@@ -665,11 +697,22 @@
       return { stopLoss: String(-10 * dir), takeProfit: String(10 * dir) };
     }
 
+    function spreadPrice(spec, openPrice) {
+      const item = spec && SPEC_SPREADS[spec.symbol];
+      if (!item) return 0;
+      const [mode, value] = item;
+      if (mode === "price") return value;
+      if (mode === "percent") return Number(openPrice) * value / 100;
+      return value * spec.point;
+    }
+
     function priceFromPoints(openPrice, points, spec) {
       const open = Number(openPrice);
       const offset = Number(points);
-      if (!spec || !(open > 0) || points === "" || points == null || !Number.isFinite(offset)) return null;
-      const price = Number(formatPrice(open + offset * spec.point, spec));
+      if (!spec || !(open > 0) || points === "" || points == null || !Number.isFinite(offset) || offset === 0) return null;
+      const sign = offset < 0 ? -1 : 1;
+      const distance = Math.abs(offset) * spec.point + spreadPrice(spec, open);
+      const price = Number(formatPrice(open + sign * distance, spec));
       return price > 0 ? price : null;
     }
 
@@ -677,7 +720,10 @@
       const open = Number(openPrice);
       const level = Number(price);
       if (!spec || !(open > 0) || !(level > 0)) return "";
-      const points = (level - open) / spec.point;
+      const delta = level - open;
+      if (delta === 0) return "0";
+      const sign = delta < 0 ? -1 : 1;
+      const points = sign * (Math.abs(delta) - spreadPrice(spec, open)) / spec.point;
       const rounded = Math.round(points * 10) / 10;
       return String(rounded);
     }

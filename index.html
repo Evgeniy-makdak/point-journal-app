@@ -105,7 +105,41 @@
     .preview div strong { font-size: 16px; }
     .hint { margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
     .error { color: var(--sell); font-size: 13px; min-height: 18px; margin-top: 8px; }
-    .table-card { margin-top: 16px; overflow: auto; }
+    .table-card { margin-top: 16px; overflow: visible; }
+    .table-scroll { overflow: auto; }
+    .history-filters {
+      display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; margin: 0 0 12px;
+    }
+    .history-filters label, .filter-instrument {
+      display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 9.2rem;
+    }
+    .filter-instrument { position: relative; }
+    .filter-instrument .btn, .history-filters .btn { padding: 7px 10px; }
+    .filter-date { display: flex; gap: 4px; align-items: center; }
+    .filter-date input { min-width: 0; width: 9.4rem; }
+    .filter-date input::-webkit-calendar-picker-indicator { display: none; }
+    .filter-cal {
+      width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .filter-cal svg { width: 16px; height: 16px; display: block; }
+    .instrument-menu {
+      position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; min-width: 12rem; max-height: 220px; overflow: auto;
+      background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px;
+    }
+    .instrument-menu label { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: 13px; }
+    .history-calendar {
+      position: fixed; z-index: 30; width: 252px; background: var(--paper); border: 1px solid var(--line);
+      border-radius: 12px; padding: 10px; box-shadow: 0 8px 24px rgba(27, 36, 48, 0.12);
+    }
+    .history-calendar .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .history-calendar .cal-head strong { font-size: 14px; }
+    .history-calendar .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .history-calendar .cal-grid span { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0; }
+    .history-calendar .cal-grid button {
+      border: 0; background: transparent; border-radius: 8px; padding: 6px 0; cursor: pointer;
+    }
+    .history-calendar .cal-grid button.selected { background: var(--accent); color: #fff; }
+    .history-calendar .cal-grid button:disabled { visibility: hidden; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
     th { color: var(--muted); font-weight: 600; white-space: nowrap; }
@@ -155,7 +189,7 @@
       .header-actions .btn, .side-toggle button, #tradeForm .btn { min-height: 44px; }
       input, select, textarea { font-size: 16px; width: 100%; max-width: 100%; }
       .mobile-seconds { display: flex; }
-      .table-card { overflow: visible; }
+      .table-card, .table-scroll { overflow: visible; }
       .table-card table, .table-card thead, .table-card tbody, .table-card th, .table-card td, .table-card tr { display: block; width: 100%; }
       .table-card thead { display: none; }
       .table-card tbody tr {
@@ -212,6 +246,9 @@
       #confirmDialog .header-actions .btn { width: 100%; grid-column: auto; }
       .table-card .row-actions { flex-direction: column; }
       .table-card .row-actions button { width: 100%; flex: none; white-space: nowrap; }
+      .history-filters label, .filter-instrument { min-width: 100%; }
+      .filter-date input { width: 100%; }
+      .history-calendar { width: min(252px, calc(100vw - 24px)); }
       .table-card td, .spec-table td { padding-left: 6.8rem; }
       .table-card td::before, .spec-table td::before { width: 6.3rem; }
       .header-actions .btn:last-child { grid-column: 1 / -1; }
@@ -329,6 +366,27 @@
 
     <section class="card table-card">
       <h2>Сделки</h2>
+      <div class="history-filters" id="historyFilters">
+        <div class="filter-instrument">
+          <span class="field-label">Инструмент</span>
+          <button type="button" class="btn" id="instrumentFilterBtn">Все инструменты</button>
+          <div class="instrument-menu" id="instrumentFilterMenu" hidden></div>
+        </div>
+        <label>Открытие с
+          <span class="filter-date"><input id="filterOpenFrom" type="date" /><button type="button" class="btn filter-cal" data-cal="filterOpenFrom" aria-label="Календарь открытия с"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor"/><path d="M2 6.5h12M5 2v2.5M11 2v2.5" fill="none" stroke="currentColor"/></svg></button></span>
+        </label>
+        <label>Открытие по
+          <span class="filter-date"><input id="filterOpenTo" type="date" /><button type="button" class="btn filter-cal" data-cal="filterOpenTo" aria-label="Календарь открытия по"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor"/><path d="M2 6.5h12M5 2v2.5M11 2v2.5" fill="none" stroke="currentColor"/></svg></button></span>
+        </label>
+        <label>Закрытие с
+          <span class="filter-date"><input id="filterCloseFrom" type="date" /><button type="button" class="btn filter-cal" data-cal="filterCloseFrom" aria-label="Календарь закрытия с"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor"/><path d="M2 6.5h12M5 2v2.5M11 2v2.5" fill="none" stroke="currentColor"/></svg></button></span>
+        </label>
+        <label>Закрытие по
+          <span class="filter-date"><input id="filterCloseTo" type="date" /><button type="button" class="btn filter-cal" data-cal="filterCloseTo" aria-label="Календарь закрытия по"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor"/><path d="M2 6.5h12M5 2v2.5M11 2v2.5" fill="none" stroke="currentColor"/></svg></button></span>
+        </label>
+        <button type="button" class="btn" id="resetHistoryFilters">Сбросить</button>
+      </div>
+      <div class="table-scroll">
       <table>
         <thead>
           <tr>
@@ -348,6 +406,7 @@
         </thead>
         <tbody id="tradesBody"></tbody>
       </table>
+      </div>
     </section>
   </div>
 
@@ -1161,6 +1220,106 @@
       }
     }
 
+    const historyFilterSymbols = new Set();
+    let historyCalendarTarget = null;
+    let historyCalendarMonth = null;
+
+    function tradeDay(value) {
+      return String(value || "").slice(0, 10);
+    }
+
+    function dayInRange(value, from, to) {
+      if (!from && !to) return true;
+      const day = tradeDay(value);
+      if (!day) return false;
+      if (from && day < from) return false;
+      if (to && day > to) return false;
+      return true;
+    }
+
+    function tradePassesHistoryFilter(trade) {
+      if (historyFilterSymbols.size && !historyFilterSymbols.has(trade.symbol)) return false;
+      if (!dayInRange(trade.openTime, document.getElementById("filterOpenFrom").value, document.getElementById("filterOpenTo").value)) return false;
+      const closeFrom = document.getElementById("filterCloseFrom").value;
+      const closeTo = document.getElementById("filterCloseTo").value;
+      if (closeFrom || closeTo) {
+        if (!isClosedTrade(trade)) return false;
+        if (!dayInRange(trade.closeTime, closeFrom, closeTo)) return false;
+      }
+      return true;
+    }
+
+    function syncInstrumentFilter(trades) {
+      const symbols = [...new Set(trades.map(trade => trade.symbol).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      for (const symbol of [...historyFilterSymbols]) {
+        if (!symbols.includes(symbol)) historyFilterSymbols.delete(symbol);
+      }
+      const menu = document.getElementById("instrumentFilterMenu");
+      const button = document.getElementById("instrumentFilterBtn");
+      menu.innerHTML = symbols.length
+        ? symbols.map(symbol => `<label><input type="checkbox" value="${symbol}" ${historyFilterSymbols.has(symbol) ? "checked" : ""} />${symbol}</label>`).join("")
+        : `<div class="muted">Пока нет инструментов</div>`;
+      if (!historyFilterSymbols.size) button.textContent = "Все инструменты";
+      else if (historyFilterSymbols.size === 1) button.textContent = [...historyFilterSymbols][0];
+      else {
+        const count = historyFilterSymbols.size;
+        const word = count % 10 === 1 && count % 100 !== 11 ? "инструмент" : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? "инструмента" : "инструментов";
+        button.textContent = count + " " + word;
+      }
+    }
+
+    function closeHistoryCalendar() {
+      const calendar = document.getElementById("historyCalendar");
+      if (calendar) calendar.hidden = true;
+      historyCalendarTarget = null;
+    }
+
+    function renderHistoryCalendar() {
+      let calendar = document.getElementById("historyCalendar");
+      if (!calendar) {
+        calendar = document.createElement("div");
+        calendar.id = "historyCalendar";
+        calendar.className = "history-calendar";
+        document.body.appendChild(calendar);
+      }
+      const year = historyCalendarMonth.getFullYear();
+      const month = historyCalendarMonth.getMonth();
+      const first = new Date(year, month, 1);
+      const startOffset = (first.getDay() + 6) % 7;
+      const days = new Date(year, month + 1, 0).getDate();
+      const selected = historyCalendarTarget ? document.getElementById(historyCalendarTarget).value : "";
+      const title = first.toLocaleString("ru-RU", { month: "long", year: "numeric" });
+      let cells = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map(day => `<span>${day}</span>`).join("");
+      for (let i = 0; i < startOffset; i++) cells += `<button type="button" disabled></button>`;
+      for (let day = 1; day <= days; day++) {
+        const value = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        cells += `<button type="button" data-day="${value}" class="${value === selected ? "selected" : ""}">${day}</button>`;
+      }
+      calendar.innerHTML = `
+        <div class="cal-head">
+          <button type="button" class="btn" data-cal-shift="-1">‹</button>
+          <strong>${title}</strong>
+          <button type="button" class="btn" data-cal-shift="1">›</button>
+        </div>
+        <div class="cal-grid">${cells}</div>`;
+      calendar.hidden = false;
+    }
+
+    function openHistoryCalendar(inputId, anchor) {
+      historyCalendarTarget = inputId;
+      const current = document.getElementById(inputId).value;
+      const base = current ? new Date(current + "T00:00:00") : new Date();
+      historyCalendarMonth = new Date(base.getFullYear(), base.getMonth(), 1);
+      renderHistoryCalendar();
+      const calendar = document.getElementById("historyCalendar");
+      const rect = anchor.getBoundingClientRect();
+      const width = calendar.offsetWidth;
+      const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12);
+      const top = Math.min(rect.bottom + 6, window.innerHeight - calendar.offsetHeight - 12);
+      calendar.style.left = left + "px";
+      calendar.style.top = Math.max(12, top) + "px";
+    }
+
     function render() {
       document.querySelector(".brand p").textContent = `${state.accountName} · POINT · спецификация от 24.12.2026`;
       let rows = [];
@@ -1189,10 +1348,15 @@
         </div>`).join("");
 
       const body = document.getElementById("tradesBody");
+      syncInstrumentFilter(state.trades);
+      const visibleRows = rows.filter(row => tradePassesHistoryFilter(row.trade));
+      const visiblePending = pending.filter(trade => tradePassesHistoryFilter(trade));
       if (!rows.length && !pending.length) {
         body.innerHTML = `<tr><td colspan="12" class="muted" data-label="">Пока нет сделок. Внесите первую позицию справа.</td></tr>`;
+      } else if (!visibleRows.length && !visiblePending.length) {
+        body.innerHTML = `<tr><td colspan="12" class="muted" data-label="">Нет сделок по выбранному фильтру.</td></tr>`;
       } else {
-        const closedHtml = rows.map(({ trade, calc, netRub, balance, index }) => `
+        const closedHtml = visibleRows.map(({ trade, calc, netRub, balance, index }) => `
           <tr>
             <td data-label="№">${index}</td>
             <td data-label="Инструмент">${trade.symbol}<div class="muted">${trade.openReason || "—"}</div></td>
@@ -1214,9 +1378,9 @@
               </div>
             </td>
           </tr>`).join("");
-        const openHtml = pending.map((trade, offset) => `
+        const openHtml = visiblePending.map(trade => `
           <tr>
-            <td data-label="№">${rows.length + offset + 1}</td>
+            <td data-label="№">${rows.length + pending.indexOf(trade) + 1}</td>
             <td data-label="Инструмент">${trade.symbol}<div class="muted">${trade.openReason || "—"}</div></td>
             <td data-label="Сторона">${trade.side}</td>
             <td class="num" data-label="Лот">${trade.lots}</td>
@@ -1568,6 +1732,58 @@
     }
 
     document.getElementById("cancelEdit").onclick = resetForm;
+    document.getElementById("instrumentFilterBtn").onclick = () => {
+      const menu = document.getElementById("instrumentFilterMenu");
+      menu.hidden = !menu.hidden;
+      closeHistoryCalendar();
+    };
+    document.getElementById("instrumentFilterMenu").addEventListener("change", (e) => {
+      const box = e.target.closest("input[type=checkbox]");
+      if (!box) return;
+      if (box.checked) historyFilterSymbols.add(box.value);
+      else historyFilterSymbols.delete(box.value);
+      render();
+      document.getElementById("instrumentFilterMenu").hidden = false;
+    });
+    ["filterOpenFrom", "filterOpenTo", "filterCloseFrom", "filterCloseTo"].forEach(id => {
+      document.getElementById(id).addEventListener("change", () => render());
+      document.getElementById(id).addEventListener("input", () => render());
+    });
+    document.getElementById("historyFilters").addEventListener("click", (e) => {
+      const cal = e.target.closest("[data-cal]");
+      if (!cal) return;
+      openHistoryCalendar(cal.dataset.cal, cal);
+    });
+    document.getElementById("resetHistoryFilters").onclick = () => {
+      historyFilterSymbols.clear();
+      ["filterOpenFrom", "filterOpenTo", "filterCloseFrom", "filterCloseTo"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+      document.getElementById("instrumentFilterMenu").hidden = true;
+      closeHistoryCalendar();
+      render();
+    };
+    document.addEventListener("click", (e) => {
+      const calendar = document.getElementById("historyCalendar");
+      if (calendar && !calendar.hidden) {
+        const shift = e.target.closest("[data-cal-shift]");
+        const day = e.target.closest("[data-day]");
+        if (shift && calendar.contains(shift)) {
+          historyCalendarMonth = new Date(historyCalendarMonth.getFullYear(), historyCalendarMonth.getMonth() + Number(shift.dataset.calShift), 1);
+          renderHistoryCalendar();
+          return;
+        }
+        if (day && calendar.contains(day) && historyCalendarTarget) {
+          document.getElementById(historyCalendarTarget).value = day.dataset.day;
+          closeHistoryCalendar();
+          render();
+          return;
+        }
+        if (!calendar.contains(e.target) && !e.target.closest("[data-cal]")) closeHistoryCalendar();
+      }
+      const menu = document.getElementById("instrumentFilterMenu");
+      if (!menu.hidden && !e.target.closest(".filter-instrument")) menu.hidden = true;
+    });
     document.getElementById("tradesBody").addEventListener("click", (e) => {
       const shot = e.target.closest("[data-shot]");
       const edit = e.target.closest("[data-edit]");

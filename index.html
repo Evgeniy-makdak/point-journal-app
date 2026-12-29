@@ -160,13 +160,13 @@
               <input id="openPrice" type="number" step="any" required />
             </label>
             <label>Время открытия
-              <input id="openTime" type="datetime-local" required />
+              <input id="openTime" type="datetime-local" step="1" required />
             </label>
             <label>Цена закрытия
-              <input id="closePrice" type="number" step="any" required />
+              <input id="closePrice" type="number" step="any" />
             </label>
             <label>Время закрытия
-              <input id="closeTime" type="datetime-local" required />
+              <input id="closeTime" type="datetime-local" step="1" />
             </label>
             <label class="full">Почему открыли сделку
               <textarea id="openReason" placeholder="Кратко: сигнал, уровень, правило входа"></textarea>
@@ -181,7 +181,7 @@
             <div><span>Своп</span><strong>—</strong></div>
             <div><span>Чистый результат</span><strong>—</strong></div>
           </div>
-          <p class="hint">Объём и направление нужны, чтобы посчитать деньги. Цена открытия и закрытия уже содержат ваш фактический спред. Своп берётся из спецификации и календаря переноса.</p>
+          <p class="hint">Объём и направление нужны, чтобы посчитать деньги. Цена открытия и закрытия уже содержат ваш фактический спред. Своп берётся из спецификации и календаря переноса. Время указывается с точностью до секунд. Открытую сделку можно сохранить без цены и времени закрытия: результат посчитается, когда будут заполнены все поля.</p>
           <div class="error" id="formError"></div>
           <div class="header-actions">
             <button class="btn primary" type="submit" id="saveBtn">Сохранить сделку</button>
@@ -600,6 +600,18 @@
       return new Date(dt);
     }
 
+    function toDateTimeLocal(value) {
+      if (!value) return "";
+      const raw = String(value);
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)) return raw + ":00";
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(raw)) return raw.slice(0, 19);
+      return raw;
+    }
+
+    function isClosedTrade(trade) {
+      return Boolean(trade && trade.closeTime && Number(trade.closePrice) > 0);
+    }
+
     function swapNights(openTime, closeTime, triple) {
       const open = parseLocal(openTime);
       const close = parseLocal(closeTime);
@@ -673,7 +685,11 @@
     }
 
     function closedTrades() {
-      return [...state.trades].sort((a, b) => a.closeTime.localeCompare(b.closeTime) || a.openTime.localeCompare(b.openTime));
+      return [...state.trades].filter(isClosedTrade).sort((a, b) => a.closeTime.localeCompare(b.closeTime) || a.openTime.localeCompare(b.openTime));
+    }
+
+    function openTrades() {
+      return [...state.trades].filter(trade => !isClosedTrade(trade)).sort((a, b) => String(a.openTime || "").localeCompare(String(b.openTime || "")));
     }
 
     function withBalances() {
@@ -756,18 +772,19 @@
       const balance = rows.length ? rows[rows.length - 1].balance : deposit;
       const pnl = balance - deposit;
       const wins = rows.filter(r => r.netRub > 0).length;
+      const pending = openTrades();
       document.getElementById("kpiDeposit").textContent = money(deposit);
       document.getElementById("kpiBalance").textContent = money(balance);
       const pnlEl = document.getElementById("kpiPnl");
       pnlEl.textContent = money(pnl);
       pnlEl.className = pnl > 0 ? "pos" : pnl < 0 ? "neg" : "";
-      document.getElementById("kpiCount").textContent = `${rows.length} / ${wins}`;
+      document.getElementById("kpiCount").textContent = `${rows.length + pending.length} / ${wins}`;
 
       const body = document.getElementById("tradesBody");
-      if (!rows.length) {
-        body.innerHTML = `<tr><td colspan="11" class="muted">Пока нет сделок. Внесите первую закрытую позицию справа.</td></tr>`;
+      if (!rows.length && !pending.length) {
+        body.innerHTML = `<tr><td colspan="11" class="muted">Пока нет сделок. Внесите первую позицию справа.</td></tr>`;
       } else {
-        body.innerHTML = rows.map(({ trade, calc, netRub, balance, index }) => `
+        const closedHtml = rows.map(({ trade, calc, netRub, balance, index }) => `
           <tr>
             <td>${index}</td>
             <td>${trade.symbol}<div class="muted">${trade.openReason || "—"}</div></td>
@@ -787,6 +804,26 @@
               </div>
             </td>
           </tr>`).join("");
+        const openHtml = pending.map((trade, offset) => `
+          <tr>
+            <td>${rows.length + offset + 1}</td>
+            <td>${trade.symbol}<div class="muted">${trade.openReason || "—"}</div></td>
+            <td>${trade.side}</td>
+            <td class="num">${trade.lots}</td>
+            <td>${fmt(trade.openTime)}<div class="muted">${trade.openPrice}</div></td>
+            <td>Открыта<div class="muted">${trade.closeReason || "ожидает закрытия"}</div></td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td class="num">—</td>
+            <td>
+              <div class="row-actions">
+                <button class="btn" data-edit="${trade.id}">Изменить</button>
+                <button class="btn danger" data-del="${trade.id}">Удалить</button>
+              </div>
+            </td>
+          </tr>`).join("");
+        body.innerHTML = closedHtml + openHtml;
       }
       drawChart(deposit, rows);
     }
@@ -794,7 +831,7 @@
     function fmt(dt) {
       if (!dt) return "—";
       const d = new Date(dt);
-      return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
 
     function drawChart(deposit, rows) {
@@ -916,17 +953,23 @@
           side,
           lots: Number(draft.lots),
           openPrice: Number(draft.openPrice),
-          closePrice: Number(draft.closePrice),
+          closePrice: draft.closePrice === "" ? null : Number(draft.closePrice),
           openTime: draft.openTime,
-          closeTime: draft.closeTime,
+          closeTime: draft.closeTime || "",
           openReason: draft.openReason,
           closeReason: draft.closeReason,
           fxRate: spec.quote === "RUB" ? 1 : Number(draft.fxRate || state.rates[spec.quote])
         };
+        if (!(trade.lots > 0) || !(trade.openPrice > 0) || !trade.openTime) throw new Error("Проверьте цены, объём и время открытия.");
+        if ((draft.closePrice && !draft.closeTime) || (!draft.closePrice && draft.closeTime)) {
+          throw new Error("Для закрытия укажите и цену, и время закрытия.");
+        }
         const previous = editingId ? state.trades.find(t => t.id === editingId) : null;
         const previousManual = storedManualNet(previous);
-        if (previousManual != null) trade.manualNetRub = previousManual;
-        calcTrade(trade);
+        if (isClosedTrade(trade)) {
+          if (previousManual != null) trade.manualNetRub = previousManual;
+          calcTrade(trade);
+        }
         if (editingId) state.trades = state.trades.map(t => t.id === editingId ? trade : t);
         else state.trades.push(trade);
         saveState();
@@ -939,7 +982,7 @@
 
     function openResultDialog(tradeId) {
       const trade = state.trades.find(t => t.id === tradeId);
-      if (!trade) return;
+      if (!trade || !isClosedTrade(trade)) return;
       const calc = calcTrade(trade);
       const current = tradeNetRub(trade, calc);
       resultEditId = trade.id;
@@ -979,9 +1022,9 @@
         document.getElementById("instrument").value = trade.symbol;
         document.getElementById("lots").value = trade.lots;
         document.getElementById("openPrice").value = trade.openPrice;
-        document.getElementById("closePrice").value = trade.closePrice;
-        document.getElementById("openTime").value = trade.openTime;
-        document.getElementById("closeTime").value = trade.closeTime;
+        document.getElementById("closePrice").value = trade.closePrice ?? "";
+        document.getElementById("openTime").value = toDateTimeLocal(trade.openTime);
+        document.getElementById("closeTime").value = toDateTimeLocal(trade.closeTime);
         document.getElementById("openReason").value = trade.openReason || "";
         document.getElementById("closeReason").value = trade.closeReason || "";
         document.getElementById("fxRate").value = trade.fxRate;

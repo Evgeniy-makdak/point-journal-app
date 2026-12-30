@@ -107,9 +107,26 @@
     .error { color: var(--sell); font-size: 13px; min-height: 18px; margin-top: 8px; }
     .table-card { margin-top: 16px; overflow: visible; }
     .table-scroll { overflow: auto; }
+    .filter-toggle { margin: 0 0 12px; }
+    .filter-toggle svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; transition: transform 0.15s ease; }
+    .filter-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
     .history-filters {
       display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; margin: 0 0 12px;
     }
+    .history-filters[hidden] { display: none; }
+    .account-menu { position: relative; }
+    .account-menu-btn { min-width: 36px; padding-left: 10px; padding-right: 10px; color: var(--muted); }
+    .account-menu-list {
+      position: absolute; right: 0; top: calc(100% + 4px); z-index: 8; min-width: 11.5rem;
+      background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px;
+      box-shadow: 0 8px 24px rgba(27, 36, 48, 0.12);
+    }
+    .account-menu-list[hidden] { display: none; }
+    .account-menu-list button {
+      display: block; width: 100%; border: 0; background: transparent; text-align: left;
+      padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--ink); font: inherit;
+    }
+    .account-menu-list button[hidden] { display: none; }
     .history-filters label, .filter-instrument {
       display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 9.2rem;
     }
@@ -249,8 +266,9 @@
         background: var(--paper); padding: 8px 0 calc(4px + env(safe-area-inset-bottom));
       }
       #saveBtn, #cancelEdit { width: 100%; }
-      #confirmDialog .header-actions { grid-template-columns: 1fr; }
-      #confirmDialog .header-actions .btn { width: 100%; grid-column: auto; }
+      #confirmDialog .header-actions, #dataActionDialog .header-actions { grid-template-columns: 1fr; }
+      #confirmDialog .header-actions .btn, #dataActionDialog .header-actions .btn { width: 100%; grid-column: auto; }
+      .header-actions .account-menu, .header-actions .account-menu .btn { width: 100%; }
       .table-card .row-actions { flex-direction: column; }
       .table-card .row-actions button { width: 100%; flex: none; white-space: nowrap; }
       .history-filters label, .filter-instrument { min-width: 100%; }
@@ -276,6 +294,13 @@
         <button class="btn" id="btnCloud">Облако</button>
         <button class="btn" id="btnExport">Экспорт</button>
         <button class="btn" id="btnImport">Импорт</button>
+        <div class="account-menu">
+          <button class="btn account-menu-btn" type="button" id="accountMenuBtn" aria-label="Действия с данными" aria-expanded="false">⋯</button>
+          <div class="account-menu-list" id="accountMenuList" hidden>
+            <button type="button" data-account-action="clear">Очистить БД</button>
+            <button type="button" data-account-action="delete" id="deleteAccountItem">Удалить аккаунт</button>
+          </div>
+        </div>
         <input id="importFile" type="file" accept="application/json" hidden />
       </div>
     </header>
@@ -367,7 +392,11 @@
 
     <section class="card table-card">
       <h2>Сделки</h2>
-      <div class="history-filters" id="historyFilters">
+      <button type="button" class="btn filter-toggle" id="toggleHistoryFilters" aria-expanded="false" aria-controls="historyFilters">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Раскрыть фильтр</span>
+      </button>
+      <div class="history-filters" id="historyFilters" hidden>
         <div class="filter-instrument">
           <span class="field-label">Инструмент</span>
           <button type="button" class="btn" id="instrumentFilterBtn">Все инструменты</button>
@@ -488,6 +517,18 @@
   <dialog id="shotDialog" class="shot-dialog">
     <button class="shot-close" type="button" id="closeShot" aria-label="Закрыть">×</button>
     <img id="shotFull" alt="Скриншот сделки" />
+  </dialog>
+
+  <dialog id="dataActionDialog">
+    <div class="dialog-body">
+      <h2 id="dataActionTitle">Подтвердите действие</h2>
+      <p class="hint" id="dataActionText"></p>
+      <p class="error" id="dataActionError"></p>
+      <div class="header-actions" style="margin-top: 14px;">
+        <button class="btn danger" type="button" id="dataActionAgree">Согласен</button>
+        <button class="btn" type="button" id="dataActionCancel">Отмена</button>
+      </div>
+    </div>
   </dialog>
 
   <dialog id="confirmDialog">
@@ -758,6 +799,34 @@
     function mergeJournals(local, remote) {
       const localJournal = local && typeof local === "object" ? local : defaultState();
       const remoteJournal = remote && typeof remote === "object" ? remote : defaultState();
+      if (journalTime(remoteJournal.clearedAt) > journalTime(localJournal.clearedAt)) {
+        return {
+          ...defaultState(),
+          ...remoteJournal,
+          rates: { ...DEFAULT_RATES, ...(remoteJournal.rates || {}) },
+          trades: (Array.isArray(remoteJournal.trades) ? remoteJournal.trades : []).filter(trade => trade && trade.id),
+          deletedTradeIds: deletedMap(remoteJournal.deletedTradeIds),
+          clearedAt: remoteJournal.clearedAt,
+          clearedAccount: cloudConfig().email || null,
+          updatedAt: remoteJournal.updatedAt || null,
+        };
+      }
+      const cfg = cloudConfig();
+      const localClearApplies = journalTime(localJournal.clearedAt) > journalTime(remoteJournal.clearedAt)
+        && cfg.email
+        && localJournal.clearedAccount === cfg.email;
+      if (localClearApplies) {
+        return {
+          ...defaultState(),
+          ...localJournal,
+          rates: { ...DEFAULT_RATES, ...(localJournal.rates || {}) },
+          trades: (Array.isArray(localJournal.trades) ? localJournal.trades : []).filter(trade => trade && trade.id),
+          deletedTradeIds: deletedMap(localJournal.deletedTradeIds),
+          clearedAt: localJournal.clearedAt,
+          clearedAccount: localJournal.clearedAccount || null,
+          updatedAt: localJournal.updatedAt || null,
+        };
+      }
       const remoteNewer = journalTime(remoteJournal.updatedAt) > journalTime(localJournal.updatedAt);
       const newer = remoteNewer ? remoteJournal : localJournal;
       const older = remoteNewer ? localJournal : remoteJournal;
@@ -776,6 +845,12 @@
         trades: [...trades.values()].filter(trade => trade && trade.id && !deletedTradeIds[trade.id]),
         deletedTradeIds,
         updatedAt: newer.updatedAt || older.updatedAt || null,
+        clearedAt: journalTime(localJournal.clearedAt) >= journalTime(remoteJournal.clearedAt)
+          ? (localJournal.clearedAt || null)
+          : (remoteJournal.clearedAt || null),
+        clearedAccount: journalTime(localJournal.clearedAt) >= journalTime(remoteJournal.clearedAt)
+          ? (localJournal.clearedAccount || null)
+          : (remoteJournal.clearedAt ? (cloudConfig().email || null) : null),
       };
     }
 
@@ -785,6 +860,7 @@
         deletedTradeIds: deletedMap(journal?.deletedTradeIds),
         deposit: journal?.deposit,
         accountName: journal?.accountName,
+        clearedAt: journal?.clearedAt || null,
       });
     }
 
@@ -818,6 +894,8 @@
         if (saved && saved.updatedAt) state.updatedAt = saved.updatedAt;
         if (saved && saved.deletedTradeIds) state.deletedTradeIds = deletedMap(saved.deletedTradeIds);
         if (saved && Array.isArray(saved.trades)) state.trades = saved.trades;
+        if (saved && Object.prototype.hasOwnProperty.call(saved, "clearedAt")) state.clearedAt = saved.clearedAt || null;
+        if (state.clearedAt) state.clearedAccount = cloudConfig().email || state.clearedAccount || null;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         setSyncStatus("Облако: сохранено");
         render();
@@ -836,6 +914,9 @@
         setSyncStatus("Загружаю из облака...");
         const remote = await cloudFetch("/api/journal");
         const localBefore = state;
+        if (cfg.email && state.clearedAt && state.clearedAccount !== cfg.email) {
+          state = { ...state, clearedAt: null, clearedAccount: null };
+        }
         const merged = mergeJournals(state, remote);
         state = merged;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -2080,6 +2161,96 @@
       localStorage.removeItem(CLOUD_KEY);
       setSyncStatus("Локальное хранение");
       document.getElementById("cloudMessage").textContent = "Выход выполнен. Локальные данные сохранены.";
+    };
+    function closeAccountMenu() {
+      document.getElementById("accountMenuList").hidden = true;
+      document.getElementById("accountMenuBtn").setAttribute("aria-expanded", "false");
+    }
+    function cloudLoggedIn() {
+      const cfg = cloudConfig();
+      return Boolean(cfg.token && cfg.api && cfg.email);
+    }
+    function openDataAction(action) {
+      closeAccountMenu();
+      const dialog = document.getElementById("dataActionDialog");
+      dialog.dataset.action = action;
+      document.getElementById("dataActionError").textContent = "";
+      document.getElementById("dataActionTitle").textContent = action === "delete" ? "Удалить аккаунт" : "Очистить БД";
+      document.getElementById("dataActionText").textContent = action === "delete"
+        ? "Это действие необратимо и приведёт к удалению учётной записи и всех записанных данных по сделкам."
+        : "Это действие необратимо и приведёт к удалению всех записанных данных по сделкам";
+      dialog.showModal();
+    }
+    function applyClearedJournal(cleared) {
+      state.trades = [];
+      state.deletedTradeIds = {};
+      state.clearedAt = cleared?.clearedAt || new Date().toISOString();
+      state.clearedAccount = cloudLoggedIn() ? (cloudConfig().email || null) : null;
+      state.updatedAt = cleared?.updatedAt || state.clearedAt;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      resetForm();
+      render();
+    }
+    document.getElementById("toggleHistoryFilters").onclick = () => {
+      const panel = document.getElementById("historyFilters");
+      const button = document.getElementById("toggleHistoryFilters");
+      const open = panel.hidden;
+      panel.hidden = !open;
+      button.setAttribute("aria-expanded", open ? "true" : "false");
+      button.querySelector("span").textContent = open ? "Скрыть фильтр" : "Раскрыть фильтр";
+      if (!open) closeHistoryCalendar();
+    };
+    document.getElementById("accountMenuBtn").onclick = (e) => {
+      e.stopPropagation();
+      const list = document.getElementById("accountMenuList");
+      const open = list.hidden;
+      list.hidden = !open;
+      document.getElementById("accountMenuBtn").setAttribute("aria-expanded", open ? "true" : "false");
+      document.getElementById("deleteAccountItem").hidden = !cloudLoggedIn();
+    };
+    document.getElementById("accountMenuList").addEventListener("click", (e) => {
+      const item = e.target.closest("[data-account-action]");
+      if (!item) return;
+      if (item.dataset.accountAction === "delete" && !cloudLoggedIn()) return;
+      openDataAction(item.dataset.accountAction);
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".account-menu")) closeAccountMenu();
+    });
+    document.getElementById("dataActionCancel").onclick = () => document.getElementById("dataActionDialog").close();
+    document.getElementById("dataActionDialog").addEventListener("cancel", (e) => {
+      e.preventDefault();
+      document.getElementById("dataActionDialog").close();
+    });
+    document.getElementById("dataActionAgree").onclick = async () => {
+      const dialog = document.getElementById("dataActionDialog");
+      const action = dialog.dataset.action;
+      const error = document.getElementById("dataActionError");
+      const agree = document.getElementById("dataActionAgree");
+      agree.disabled = true;
+      error.textContent = "";
+      try {
+        if (action === "delete") {
+          if (!cloudLoggedIn()) throw new Error("Сначала войдите в аккаунт.");
+          await cloudFetch("/api/account", { method: "DELETE" });
+          localStorage.removeItem(CLOUD_KEY);
+          applyClearedJournal({ clearedAt: new Date().toISOString() });
+          setSyncStatus("Локальное хранение");
+        } else if (cloudConfig().token && cloudConfig().api) {
+          const cleared = await cloudFetch("/api/journal/clear", { method: "POST" });
+          applyClearedJournal(cleared);
+          setSyncStatus("Облако: журнал очищен");
+        } else {
+          applyClearedJournal({ clearedAt: new Date().toISOString() });
+        }
+        dialog.close();
+      } catch (err) {
+        error.textContent = action === "delete"
+          ? "Не удалось удалить аккаунт. Данные не изменены."
+          : "Не удалось очистить журнал. Данные не изменены.";
+      } finally {
+        agree.disabled = false;
+      }
     };
     document.getElementById("cloudLogin").onclick = () => cloudAuth("/api/login");
     document.getElementById("cloudRegister").onclick = () => cloudAuth("/api/register");

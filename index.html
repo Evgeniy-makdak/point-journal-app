@@ -113,18 +113,42 @@
       margin-top: 12px; color: var(--muted); font-size: 13px;
     }
     .history-pager[hidden] { display: none; }
-    .history-pager-desktop { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: flex-end; width: 100%; }
+    .history-pager-desktop {
+      display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; justify-content: flex-end;
+      width: 100%; min-height: 36px;
+    }
     .history-pager-mobile { display: none; }
-    .history-pager label { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+    .history-pager label { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; height: 36px; }
     .history-pager select, .history-pager input {
-      width: auto; min-width: 4.2rem; padding: 6px 8px; border-radius: 8px;
+      width: auto; height: 36px; min-width: 4.2rem; padding: 0 10px; border-radius: 10px;
     }
-    .history-pager-nav { display: inline-flex; align-items: center; gap: 4px; }
+    .history-pager select {
+      appearance: none; -webkit-appearance: none; padding-right: 28px;
+      background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.2 1.4 6 6.2l4.8-4.8' fill='none' stroke='%235d6773' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+    }
+    .history-pager-range { min-width: 6.4rem; text-align: center; line-height: 36px; color: var(--ink); }
+    .history-pager-nav { display: inline-flex; align-items: center; gap: 2px; height: 36px; }
     .history-pager-nav button {
-      width: 32px; height: 32px; padding: 0; border: 0; background: transparent; color: var(--muted);
-      cursor: pointer; font-size: 16px; line-height: 1;
+      width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--ink);
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
     }
-    .history-pager-nav button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .history-pager-nav button svg { width: 16px; height: 16px; display: block; }
+    .history-pager-nav button:disabled { opacity: 0.28; cursor: not-allowed; }
+    .history-pager #historyPageInput {
+      width: 3.2rem; min-width: 3.2rem; padding: 0 4px; text-align: center;
+    }
+    .history-pager input[type="number"]::-webkit-inner-spin-button,
+    .history-pager input[type="number"]::-webkit-outer-spin-button,
+    #pageJumpInput::-webkit-inner-spin-button,
+    #pageJumpInput::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    .history-pager input[type="number"], #pageJumpInput { -moz-appearance: textfield; appearance: textfield; }
+    .history-page-of { min-width: 2.2rem; line-height: 36px; text-align: left; padding: 0 4px 0 2px; }
+    #pageJumpDialog { width: min(280px, calc(100% - 40px)); }
+    #pageJumpDialog h2 { margin: 0 0 12px; font-size: 18px; }
+    #pageJumpDialog label { margin: 0; }
+    #pageJumpInput { width: 100%; text-align: center; }
+    .page-jump-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+    .page-jump-actions .btn { width: 100%; }
     .filter-toggle { margin: 0 0 12px; }
     .filter-toggle svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; transition: transform 0.15s ease; }
     .filter-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -235,14 +259,25 @@
       .table-card .table-scroll { overflow: auto; max-height: min(62vh, 560px); }
       .history-pager-desktop { display: none; }
       .history-pager-mobile {
-        display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%;
+        display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%;
       }
-      .history-pager-mobile button {
-        width: 44px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--muted);
-        cursor: pointer; font-size: 18px; line-height: 1;
+      .history-pager-mobile > button {
+        width: 44px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--ink);
+        cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
       }
-      .history-pager-mobile button:disabled { opacity: 0.35; cursor: not-allowed; }
-      .history-pager-mobile .history-page-label { color: var(--ink); font-size: 14px; }
+      .history-pager-mobile > button svg { width: 18px; height: 18px; display: block; }
+      .history-pager-mobile > button:disabled { opacity: 0.28; cursor: not-allowed; }
+      .history-pager-mobile .history-page-label {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        color: var(--ink); font-size: 14px; min-height: 36px;
+      }
+      .history-page-jump {
+        min-width: 2.6rem; height: 36px; padding: 0 10px; border: 1px solid var(--line);
+        border-radius: 10px; background: #fff; color: var(--ink); font: inherit; cursor: pointer;
+      }
+      .history-pager-mobile label { height: 40px; margin-top: 6px; }
+      .history-pager-mobile select { width: auto; min-width: 5.2rem; height: 36px; }
+      #pageJumpDialog { width: min(280px, calc(100% - 40px)); }
       .table-card table, .table-card thead, .table-card tbody, .table-card th, .table-card td, .table-card tr { display: block; width: 100%; }
       .table-card thead { display: none; }
       .table-card tbody tr {
@@ -471,32 +506,32 @@
         <div class="history-pager-desktop">
           <label>Строк на странице:
             <select id="historyPageSize">
-              <option value="25">25</option>
+              <option value="25" selected>25</option>
               <option value="50">50</option>
               <option value="75">75</option>
-              <option value="100" selected>100</option>
+              <option value="100">100</option>
             </select>
           </label>
-          <span id="historyPageRange">1–1 из 1</span>
+          <span class="history-pager-range" id="historyPageRange">1–1 из 1</span>
           <span class="history-pager-nav">
-            <button type="button" data-history-page="first" aria-label="Первая страница">«</button>
-            <button type="button" data-history-page="prev" aria-label="Предыдущая страница">‹</button>
+            <button type="button" data-history-page="first" aria-label="Первая страница"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8.2 3.2 3.4 8l4.8 4.8M12.6 3.2 7.8 8l4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" data-history-page="prev" aria-label="Предыдущая страница"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.2 3.2 5.4 8l4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <input id="historyPageInput" type="number" min="1" value="1" aria-label="Номер страницы" />
-            <span>/ <span id="historyPageCount">1</span></span>
-            <button type="button" data-history-page="next" aria-label="Следующая страница">›</button>
-            <button type="button" data-history-page="last" aria-label="Последняя страница">»</button>
+            <span class="history-page-of">/ <span id="historyPageCount">1</span></span>
+            <button type="button" data-history-page="next" aria-label="Следующая страница"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.8 3.2 10.6 8l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" data-history-page="last" aria-label="Последняя страница"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.8 3.2 12.6 8l-4.8 4.8M3.4 3.2 8.2 8l-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           </span>
         </div>
         <div class="history-pager-mobile">
-          <button type="button" data-history-page="prev" aria-label="Предыдущая страница">⌃</button>
-          <div class="history-page-label">Страница <span id="historyPageMobile">1</span> из <span id="historyPageCountMobile">1</span></div>
-          <button type="button" data-history-page="next" aria-label="Следующая страница">⌄</button>
+          <button type="button" data-history-page="prev" aria-label="Предыдущая страница"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 10.2 8 5.4l4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="history-page-label">Страница <button type="button" class="history-page-jump" id="historyPageJump" aria-label="Перейти на страницу">1</button> из <span id="historyPageCountMobile">1</span></div>
+          <button type="button" data-history-page="next" aria-label="Следующая страница"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 5.8 8 10.6l4.8-4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <label>Строк на странице:
             <select id="historyPageSizeMobile">
-              <option value="25">25</option>
+              <option value="25" selected>25</option>
               <option value="50">50</option>
               <option value="75">75</option>
-              <option value="100" selected>100</option>
+              <option value="100">100</option>
             </select>
           </label>
         </div>
@@ -590,6 +625,20 @@
       <div class="header-actions" style="margin-top: 14px;">
         <button class="btn danger" type="button" id="dataActionAgree">Согласен</button>
         <button class="btn" type="button" id="dataActionCancel">Отмена</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="pageJumpDialog">
+    <div class="dialog-body">
+      <h2>Перейти на страницу</h2>
+      <label>Номер страницы
+        <input id="pageJumpInput" type="number" min="1" inputmode="numeric" />
+      </label>
+      <p class="note" id="pageJumpHint"></p>
+      <div class="page-jump-actions">
+        <button class="btn primary" type="button" id="pageJumpOk">ОК</button>
+        <button class="btn" type="button" id="pageJumpCancel">Отмена</button>
       </div>
     </div>
   </dialog>
@@ -1310,7 +1359,7 @@
     }
 
     let historyPage = 1;
-    let historyPageSize = 100;
+    let historyPageSize = 25;
     let historyPageFilterKey = "";
     function historyFilterKey() {
       return JSON.stringify({
@@ -1333,7 +1382,7 @@
       document.getElementById("historyPageInput").value = String(historyPage);
       document.getElementById("historyPageInput").max = String(pageCount);
       document.getElementById("historyPageCount").textContent = String(pageCount);
-      document.getElementById("historyPageMobile").textContent = String(historyPage);
+      document.getElementById("historyPageJump").textContent = String(historyPage);
       document.getElementById("historyPageCountMobile").textContent = String(pageCount);
       document.getElementById("historyPageSize").value = String(historyPageSize);
       document.getElementById("historyPageSizeMobile").value = String(historyPageSize);
@@ -2155,6 +2204,39 @@
       const page = Math.min(pageCount, Math.max(1, Number(e.target.value) || 1));
       setHistoryPage(page);
     };
+    function historyPageCount() {
+      return Math.max(1, Number(document.getElementById("historyPageCount").textContent) || 1);
+    }
+    function openPageJump() {
+      const dialog = document.getElementById("pageJumpDialog");
+      const input = document.getElementById("pageJumpInput");
+      const pageCount = historyPageCount();
+      input.max = String(pageCount);
+      input.value = String(historyPage);
+      document.getElementById("pageJumpHint").textContent = `от 1 до ${pageCount}`;
+      dialog.showModal();
+      input.focus();
+      input.select();
+    }
+    function closePageJump() {
+      document.getElementById("pageJumpDialog").close();
+    }
+    function applyPageJump() {
+      const pageCount = historyPageCount();
+      const raw = Number(document.getElementById("pageJumpInput").value);
+      if (!Number.isFinite(raw)) return;
+      closePageJump();
+      setHistoryPage(Math.min(pageCount, Math.max(1, Math.round(raw))));
+    }
+    document.getElementById("historyPageJump").onclick = openPageJump;
+    document.getElementById("pageJumpOk").onclick = applyPageJump;
+    document.getElementById("pageJumpCancel").onclick = closePageJump;
+    document.getElementById("pageJumpInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        applyPageJump();
+      }
+    });
     document.getElementById("resetHistoryFilters").onclick = () => {
       historyFilterSymbols.clear();
       ["filterOpenFrom", "filterOpenTo", "filterCloseFrom", "filterCloseTo"].forEach(id => {
